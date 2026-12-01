@@ -5,29 +5,35 @@
 integrations:
   - name: arxiv-mcp
     kind: mcp            # mcp / cli / api / pylib
-    status: trial        # trial / enabled / degraded / disabled
+    status: enabled      # W1 试用通过，笔记 docs/competitive/trial-arxiv-mcp.md
     scene: lit
     data_level_max: L0   # 检索词即出域，仅公开信息
-    note: "arXiv 检索，W1 试用"
+    command: "uv tool run arxiv-mcp-server"   # 本机无 uvx 二进制
+    note: "F1 主力：search_papers/download_paper/list_papers/read_paper 四工具齐全"
   - name: zotero-mcp
     kind: mcp
-    status: trial
+    status: enabled      # W1 试用通过，笔记 docs/competitive/trial-zotero-mcp.md
     scene: lit
     data_level_max: L1   # 本地 Zotero API
-    note: "文献库管理，W1 试用"
+    command: "uv tool run zotero-mcp"
+    env: { ZOTERO_LOCAL: "true" }   # 不设则默认走 Web API 且报错不含原因
+    note: "前提是 Zotero 桌面端运行（127.0.0.1:23119）；工具集以 list_tools 为准（无 list_collections）"
   - name: mineru
     kind: cli
-    status: trial
+    status: enabled      # W1 试用通过（真实在审论文本地解析），笔记 docs/competitive/trial-mineru.md
     scene: parse
-    data_level_max: L1   # 本地解析，在审论文的唯一合法路径
+    data_level_max: L1   # 本地引擎；--remote 出口必须被接入层封死（4.x 默认云端 mineru.net！）
     fallback: docling
-    note: "PDF 解析主力；自定义许可已阅（个人使用 OK）；试用必须覆盖真实在审论文格式"
+    version_locked: "4.x"
+    command: "mineru parse {input} -p all -o {output}"
+    note: "F2 主力。接入前必须：server start + config set parse_server.local.mode managed + mineru-kit models download --tier standard。只用 parse 子命令，不引入其文档库体系"
   - name: docling
     kind: cli
-    status: trial
+    status: enabled      # W1 试用通过，笔记 docs/competitive/trial-docling.md
     scene: parse
     data_level_max: L1
-    note: "PDF 解析兜底，W1 试用"
+    command: "docling convert {input} --to md --output {output}"
+    note: "F2 兜底。会议模板行号混入正文（MinerU 是孤立成行），产出需行号剥离后处理"
   - name: grobid
     kind: api
     status: trial
