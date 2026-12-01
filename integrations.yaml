@@ -1,0 +1,33 @@
+# 集成注册表（声明源；运行时状态镜像在 integration_states 表）
+# 纪律（技术设计附录）：新增集成先加本表（trial）→ 试用笔记 → enabled
+integrations:
+  - name: arxiv-mcp
+    kind: mcp            # mcp / cli / api
+    status: trial        # trial / enabled / degraded / disabled
+    scene: lit
+    note: "arXiv 检索，W1 试用"
+  - name: zotero-mcp
+    kind: mcp
+    status: trial
+    scene: lit
+    note: "文献库管理，W1 试用"
+  - name: mineru
+    kind: cli
+    status: trial
+    scene: parse
+    note: "PDF 解析；注意自定义许可，已在流程规范 §8 记一笔"
+  - name: docling
+    kind: cli
+    status: trial
+    scene: parse
+    note: "PDF 解析备选，W1 试用"
+  - name: paperbanana
+    kind: api
+    status: trial
+    scene: draw
+    note: "画图集成（W5），Apache-2.0"
+  - name: refchecker
+    kind: cli
+    status: trial
+    scene: cite
+    note: "引用核验（W6），先用并记录失败案例"

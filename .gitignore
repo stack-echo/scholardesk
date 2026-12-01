@@ -1,0 +1,35 @@
+# ---- 项目私有（数据分级纪律：永不入库）----
+.env
+*.env
+!.env.example
+data/
+workspace/
+artifacts/
+*.key
+*.pem
+
+# ---- Go ----
+control-plane/bin/
+*.test
+*.out
+coverage.*
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+.uv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+
+# ---- IDE / OS ----
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# ---- 评测产物（保留脚本与基准数据，忽略运行输出）----
+evals/output/

@@ -1,0 +1,42 @@
+# CI 第一条流水线（流程规范 §4.2）：每次 PR 跑 lint + 单测 + 构建
+# 第二条（evals 每周回归）待 evals 管线 v1（W4）落地后补
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  control-plane:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: control-plane/go.sum
+      - run: go vet ./... && go build ./... && go test ./...
+        working-directory: control-plane
+
+  agent-plane:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+        working-directory: agent-plane
+      - run: uv run ruff check . && uv run pytest
+        working-directory: agent-plane
+
+  proto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bufbuild/buf-setup-action@v1
+      - run: buf lint && buf build
+        working-directory: proto
+        # W2 补 proto 文件后生效；目录暂空时跳过
+        if: ${{ hashFiles('proto/*.proto') != '' }}

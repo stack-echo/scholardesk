@@ -1,0 +1,44 @@
+# 流程规范 §4.1：提交前的自动门卫
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: mixed-line-ending
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.3
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.10
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  # Go 侧用本机工具链（go 已安装），避免每次拉远程环境
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: gofmt
+        entry: sh -c 'gofmt -l -w "$@"' --
+        language: system
+        types: [go]
+      - id: go-vet
+        name: go vet
+        entry: sh -c 'cd control-plane && go vet ./...'
+        language: system
+        pass_filenames: false
+        files: ^control-plane/
+      - id: go-mod-tidy
+        name: go mod tidy
+        entry: sh -c 'cd control-plane && go mod tidy'
+        language: system
+        pass_filenames: false
+        files: ^control-plane/.*\.(go|mod|sum)$
