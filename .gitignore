@@ -33,3 +33,6 @@ dist/
 
 # ---- 评测产物（保留脚本与基准数据，忽略运行输出）----
 evals/output/
+
+# Go 构建产物
+/control-plane/control-plane
