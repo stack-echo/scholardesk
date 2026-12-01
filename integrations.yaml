@@ -1,33 +1,54 @@
 # 集成注册表（声明源；运行时状态镜像在 integration_states 表）
 # 纪律（技术设计附录）：新增集成先加本表（trial）→ 试用笔记 → enabled
+# data_level_max（设计文档 §14）：该集成允许接触的最高数据级；
+# 统一接入层在调用前强制校验，拒绝即记审计（贡献判据②）
 integrations:
   - name: arxiv-mcp
-    kind: mcp            # mcp / cli / api
+    kind: mcp            # mcp / cli / api / pylib
     status: trial        # trial / enabled / degraded / disabled
     scene: lit
+    data_level_max: L0   # 检索词即出域，仅公开信息
     note: "arXiv 检索，W1 试用"
   - name: zotero-mcp
     kind: mcp
     status: trial
     scene: lit
+    data_level_max: L1   # 本地 Zotero API
     note: "文献库管理，W1 试用"
   - name: mineru
     kind: cli
     status: trial
     scene: parse
-    note: "PDF 解析；注意自定义许可，已在流程规范 §8 记一笔"
+    data_level_max: L1   # 本地解析，在审论文的唯一合法路径
+    fallback: docling
+    note: "PDF 解析主力；自定义许可已阅（个人使用 OK）；试用必须覆盖真实在审论文格式"
   - name: docling
     kind: cli
     status: trial
     scene: parse
-    note: "PDF 解析备选，W1 试用"
+    data_level_max: L1
+    note: "PDF 解析兜底，W1 试用"
+  - name: grobid
+    kind: api
+    status: trial
+    scene: parse
+    data_level_max: L1   # 自托管本地服务
+    note: "参考文献抽取（F2/F6）；仓库地址与协议待核"
   - name: paperbanana
     kind: api
     status: trial
     scene: draw
+    data_level_max: L0   # 外部 API，只收脱敏方法描述
     note: "画图集成（W5），Apache-2.0"
   - name: refchecker
     kind: cli
     status: trial
     scene: cite
-    note: "引用核验（W6），先用并记录失败案例"
+    data_level_max: L1
+    note: "引用核验（W6，与 CiteAudit 二选一）；先试用并记录失败案例"
+  - name: litellm
+    kind: pylib
+    status: trial
+    scene: cost
+    data_level_max: L0   # 模型路由出口即外部 API
+    note: "模型路由候选；许可证 NOASSERTION 待核（流程规范 §8 记一笔）"
