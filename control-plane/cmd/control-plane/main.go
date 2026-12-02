@@ -2,16 +2,25 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"time"
 
+	"google.golang.org/grpc"
+
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
 	"github.com/stack-echo/scholardesk/control-plane/internal/config"
+	"github.com/stack-echo/scholardesk/control-plane/internal/eventsrv"
 	"github.com/stack-echo/scholardesk/control-plane/internal/gateway"
+	"github.com/stack-echo/scholardesk/control-plane/internal/scheduler"
+	"github.com/stack-echo/scholardesk/control-plane/internal/store"
+
+	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
 )
 
 func main() {
@@ -25,7 +34,7 @@ func main() {
 	}
 }
 
-// serve 加载配置并在 127.0.0.1 起 HTTP gateway（本机回环绑定，技术设计 §10）。
+// serve 加载配置，起 HTTP gateway + EventService gRPC（均 127.0.0.1，§10）。
 func serve() error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	configPath := fs.String("config", "config.yaml", "config.yaml 路径")
@@ -35,9 +44,42 @@ func serve() error {
 	if err != nil {
 		return err
 	}
-	addr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.HTTPPort)
-	slog.Info("gateway listening", "addr", addr)
-	return http.ListenAndServe(addr, gateway.Authz(cfg.JWTSecret())(gateway.NewMux()))
+
+	db, err := store.Open(cfg.DB.Path)
+	if err != nil {
+		return fmt.Errorf("open db: %w", err)
+	}
+	defer db.Close()
+
+	sched := scheduler.New(cfg.Redis.Addr)
+	defer sched.Close()
+	ctx := context.Background()
+	if err := sched.Ping(ctx); err != nil {
+		return fmt.Errorf("redis unreachable: %w", err)
+	}
+	if err := sched.EnsureGroup(ctx); err != nil {
+		return err
+	}
+
+	// gRPC：agent 面唯一通道（role=agent 强制）
+	grpcAddr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.GRPCPort)
+	lis, err := net.Listen("tcp", grpcAddr)
+	if err != nil {
+		return fmt.Errorf("listen grpc: %w", err)
+	}
+	grpcSrv := grpc.NewServer(grpc.StreamInterceptor(eventsrv.AgentOnlyInterceptor(cfg.JWTSecret())))
+	rwv1.RegisterEventServiceServer(grpcSrv, eventsrv.New(db))
+	go func() {
+		if err := grpcSrv.Serve(lis); err != nil {
+			slog.Error("grpc serve failed", "err", err)
+		}
+	}()
+
+	// HTTP gateway
+	deps := &gateway.Deps{Store: db, Sched: sched}
+	httpAddr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.HTTPPort)
+	slog.Info("gateway listening", "http", httpAddr, "grpc", grpcAddr)
+	return http.ListenAndServe(httpAddr, gateway.Authz(cfg.JWTSecret())(gateway.NewMuxWithDeps(deps)))
 }
 
 // tokenCmd：control-plane token -role=admin -sub=me

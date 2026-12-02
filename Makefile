@@ -2,10 +2,16 @@
 
 # 本地开发一条命令：Redis + 控制面 + 智能体面
 dev: redis
-	@echo "TODO(W2): 起 control-plane 与 agent-plane"
+	@echo "Redis 已起；另开两个终端跑：make server / make worker"
 
 redis:
 	docker compose up -d redis
+
+server:
+	cd control-plane && go build -o bin/control-plane ./cmd/control-plane && ./bin/control-plane -config ../config.yaml
+
+worker:
+	cd agent-plane && PYTHONPATH=gen uv run python worker.py
 
 down:
 	docker compose down

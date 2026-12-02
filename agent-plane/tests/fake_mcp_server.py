@@ -78,6 +78,55 @@ def main():
                     req_id,
                     {"content": [{"type": "text", "text": "slept"}], "isError": False},
                 )
+            elif name == "search_papers":
+                # F1 夹具：返回固定 JSON 候选列表
+                reply(
+                    req_id,
+                    {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": json.dumps(
+                                    [
+                                        {
+                                            "id": "2401.00001",
+                                            "title": "Graph RAG Survey",
+                                            "authors": "A, B",
+                                        },
+                                        {
+                                            "id": "2402.00002",
+                                            "title": "RAG Bench",
+                                            "authors": "C",
+                                        },
+                                        {
+                                            "id": "2403.00003",
+                                            "title": "Trace Everything",
+                                            "authors": "D, E",
+                                        },
+                                    ]
+                                ),
+                            }
+                        ],
+                        "isError": False,
+                    },
+                )
+            elif name in ("download_paper", "read_paper"):
+                reply(
+                    req_id,
+                    {
+                        "content": [{"type": "text", "text": f"{name} ok"}],
+                        "isError": False,
+                    },
+                )
+            elif name == "fail":
+                # 结果级错误：MCP 调用成功但 isError=True（arxiv-mcp 的 HTTP 403 就是这种形态）
+                reply(
+                    req_id,
+                    {
+                        "content": [{"type": "text", "text": "Tool error: HTTP 403"}],
+                        "isError": True,
+                    },
+                )
             else:
                 # 未知工具：按协议返回 JSON-RPC 错误（客户端应抛 MCPError 而非重连）
                 sys.stdout.write(

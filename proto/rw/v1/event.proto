@@ -23,7 +23,16 @@ message Event {
     ToolCallEvent tool_call = 10;      // 集成调用
     TokenUsageEvent token_usage = 11;  // 模型调用
     ProgressEvent progress = 12;       // 人话进度，给 CLI 显示
+    TaskLifecycleEvent lifecycle = 13; // 任务终态汇报（v1.1 增，2026-12-02）
   }
+}
+
+// 任务终态汇报（DONE/FAILED/CANCELLED）。控制面收到后更新 tasks 表，
+// 并按 scene 约定解析 result_json 登记产物（如 lit-workflow 的 papers 数组）。
+message TaskLifecycleEvent {
+  string state = 1;       // 终态: DONE / FAILED / CANCELLED
+  string detail = 2;      // 人话说明
+  string result_json = 3; // 结构化结果（scene 自定义 schema）
 }
 
 // 集成调用（工具名/输入摘要/耗时/成败）

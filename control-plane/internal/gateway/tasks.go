@@ -1,0 +1,90 @@
+package gateway
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/oklog/ulid/v2"
+
+	"github.com/stack-echo/scholardesk/control-plane/internal/scheduler"
+	"github.com/stack-echo/scholardesk/control-plane/internal/store"
+
+	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+)
+
+// Deps 是 gateway 的依赖注入口（W2 #14 起接入）。
+type Deps struct {
+	Store *store.DB
+	Sched *scheduler.Scheduler
+}
+
+// NewMuxWithDeps 注册完整路由（§5 冻结表的 W2 子集）。
+func NewMuxWithDeps(d *Deps) *http.ServeMux {
+	mux := NewMux()
+	mux.HandleFunc("POST /api/v1/tasks", d.handleSubmitTask)
+	mux.HandleFunc("GET /api/v1/tasks/{id}", d.handleGetTask)
+	return mux
+}
+
+type submitTaskBody struct {
+	Scene       string            `json:"scene"`
+	Action      string            `json:"action"`
+	Args        map[string]string `json:"args"`
+	TokenBudget int64             `json:"token_budget"`
+}
+
+// handleSubmitTask：创建任务 → 登记 tasks 表 → 投递 Stream。§5: POST /api/v1/tasks
+func (d *Deps) handleSubmitTask(w http.ResponseWriter, r *http.Request) {
+	var body submitTaskBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, 40010, "invalid json body", TraceIDFrom(r))
+		return
+	}
+	if body.Scene == "" || body.Action == "" {
+		writeError(w, http.StatusBadRequest, 40010, "scene and action are required", TraceIDFrom(r))
+		return
+	}
+
+	taskID := ulid.Make().String()
+	argsJSON, _ := json.Marshal(body.Args)
+	if err := d.Store.InsertTask(&store.Task{
+		TaskID: taskID, Scene: body.Scene, Action: body.Action, ArgsJSON: string(argsJSON),
+	}); err != nil {
+		writeError(w, http.StatusInternalServerError, 50000, "insert task failed", TraceIDFrom(r))
+		return
+	}
+	if _, err := d.Sched.Enqueue(r.Context(), &rwv1.TaskRequest{
+		TaskId: taskID, Scene: body.Scene, Action: body.Action,
+		Args: body.Args, TokenBudget: body.TokenBudget,
+	}); err != nil {
+		writeError(w, http.StatusInternalServerError, 50000, "enqueue failed", TraceIDFrom(r))
+		return
+	}
+	writeOK(w, r, map[string]any{"task_id": taskID, "state": "PENDING"})
+}
+
+// handleGetTask：查询任务状态。§5: GET /api/v1/tasks/{id}
+func (d *Deps) handleGetTask(w http.ResponseWriter, r *http.Request) {
+	task, err := d.Store.GetTask(r.PathValue("id"))
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusBadRequest, 40010, "task not found", TraceIDFrom(r))
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, 50000, "query failed", TraceIDFrom(r))
+		return
+	}
+	writeOK(w, r, map[string]any{
+		"task_id": task.TaskID, "state": task.State, "detail": task.Detail,
+	})
+}
+
+// writeOK 统一成功响应（§7：{code:0, data, trace_id}）。
+func writeOK(w http.ResponseWriter, r *http.Request, data any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"code": 0, "data": data, "trace_id": TraceIDFrom(r),
+	})
+}

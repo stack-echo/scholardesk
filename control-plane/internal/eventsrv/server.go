@@ -1,0 +1,135 @@
+// Package eventsrv 实现 EventService gRPC 服务（agent 面 → 控制面的事件入口）。
+// 安全纪律（技术设计 §10）：agent 角色的唯一通道——gRPC 拦截器强制 role=agent，
+// 治理面 REST 对 agent 一律 403，两面权限在机制层隔离。
+package eventsrv
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"strings"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+
+	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
+	"github.com/stack-echo/scholardesk/control-plane/internal/store"
+
+	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+)
+
+// Server 实现 rwv1.EventServiceServer。
+type Server struct {
+	rwv1.UnimplementedEventServiceServer
+	store *store.DB
+}
+
+func New(db *store.DB) *Server { return &Server{store: db} }
+
+// PushEvents：客户端流，agent 面批量上报事件。
+// 每个事件写一条 audit_records（append-only）；lifecycle 事件驱动任务终态与产物登记。
+func (s *Server) PushEvents(stream grpc.ClientStreamingServer[rwv1.Event, rwv1.PushEventsResponse]) error {
+	var received int64
+	for {
+		ev, err := stream.Recv()
+		if err == io.EOF {
+			return stream.SendAndClose(&rwv1.PushEventsResponse{Received: received})
+		}
+		if err != nil {
+			return err
+		}
+		received++
+		s.handle(ev)
+	}
+}
+
+func (s *Server) handle(ev *rwv1.Event) {
+	ctx := context.Background()
+	_ = s.store.MarkRunning(ev.TaskId) // 首个事件到达即视为 RUNNING
+
+	switch p := ev.Payload.(type) {
+	case *rwv1.Event_ToolCall:
+		s.insertAudit(ev, "tool_call", p.ToolCall.ToolName, p.ToolCall.InputSummary,
+			p.ToolCall.Success, 0, 0)
+	case *rwv1.Event_TokenUsage:
+		s.insertAudit(ev, "token_usage", p.TokenUsage.Model, "", true,
+			p.TokenUsage.InputTokens, p.TokenUsage.OutputTokens)
+	case *rwv1.Event_Progress:
+		s.insertAudit(ev, "progress", "", p.Progress.Message, true, 0, 0)
+	case *rwv1.Event_Lifecycle:
+		s.handleLifecycle(ev, p.Lifecycle)
+	default:
+		slog.Warn("unknown event payload", "event_id", ev.EventId)
+	}
+	_ = ctx
+}
+
+func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
+	s.insertAudit(ev, "lifecycle", "", lc.Detail, lc.State == "DONE", 0, 0)
+	if err := s.store.FinishTask(ev.TaskId, lc.State, lc.Detail); err != nil {
+		slog.Error("finish task failed", "task_id", ev.TaskId, "err", err)
+		return
+	}
+	// 产物登记：lit-workflow 的 result_json 约定为 {"papers": [...]}
+	if lc.ResultJson == "" || lc.State != "DONE" {
+		return
+	}
+	var result struct {
+		Papers []struct {
+			ArxivID string `json:"arxiv_id"`
+			Title   string `json:"title"`
+			Authors string `json:"authors"`
+			Path    string `json:"path"`
+		} `json:"papers"`
+	}
+	if err := json.Unmarshal([]byte(lc.ResultJson), &result); err != nil {
+		slog.Error("parse result_json failed", "task_id", ev.TaskId, "err", err)
+		return
+	}
+	for _, p := range result.Papers {
+		if err := s.store.InsertPaper(&store.Paper{
+			ArxivID: p.ArxivID, Title: p.Title, Authors: p.Authors,
+			Path: p.Path, TaskID: ev.TaskId,
+		}); err != nil {
+			slog.Error("insert paper failed", "arxiv_id", p.ArxivID, "err", err)
+		}
+	}
+}
+
+func (s *Server) insertAudit(ev *rwv1.Event, typ, target, summary string, ok bool, tin, tout int64) {
+	if len(summary) > 200 {
+		summary = summary[:200] // §6.1：摘要 ≤200 字符，不落敏感内容
+	}
+	if err := s.store.InsertAudit(&store.Audit{
+		EventID: ev.EventId, TaskID: ev.TaskId, TraceID: ev.TraceId,
+		Type: typ, Target: target, Summary: summary, OK: ok,
+		TokensIn: tin, TokensOut: tout,
+	}); err != nil {
+		slog.Error("insert audit failed", "event_id", ev.EventId, "err", err)
+	}
+}
+
+// AgentOnlyInterceptor：流式拦截器，强制 role=agent（§10：agent 唯一通道是 EventService）。
+func AgentOnlyInterceptor(secret string) grpc.StreamServerInterceptor {
+	return func(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+		md, ok := metadata.FromIncomingContext(ss.Context())
+		if !ok {
+			return status.Error(codes.Unauthenticated, "missing metadata")
+		}
+		var token string
+		for _, v := range md.Get("authorization") {
+			token = strings.TrimPrefix(v, "Bearer ")
+		}
+		claims, err := authn.VerifyToken(secret, token)
+		if err != nil {
+			return status.Error(codes.Unauthenticated, "invalid token")
+		}
+		if claims.Role != authn.RoleAgent {
+			return status.Error(codes.PermissionDenied, "agent role required")
+		}
+		return handler(srv, ss)
+	}
+}

@@ -33,6 +33,7 @@ type Event struct {
 	//	*Event_ToolCall
 	//	*Event_TokenUsage
 	//	*Event_Progress
+	//	*Event_Lifecycle
 	Payload       isEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -130,6 +131,15 @@ func (x *Event) GetProgress() *ProgressEvent {
 	return nil
 }
 
+func (x *Event) GetLifecycle() *TaskLifecycleEvent {
+	if x != nil {
+		if x, ok := x.Payload.(*Event_Lifecycle); ok {
+			return x.Lifecycle
+		}
+	}
+	return nil
+}
+
 type isEvent_Payload interface {
 	isEvent_Payload()
 }
@@ -146,11 +156,79 @@ type Event_Progress struct {
 	Progress *ProgressEvent `protobuf:"bytes,12,opt,name=progress,proto3,oneof"` // 人话进度，给 CLI 显示
 }
 
+type Event_Lifecycle struct {
+	Lifecycle *TaskLifecycleEvent `protobuf:"bytes,13,opt,name=lifecycle,proto3,oneof"` // 任务终态汇报（v1.1 增，2026-12-02）
+}
+
 func (*Event_ToolCall) isEvent_Payload() {}
 
 func (*Event_TokenUsage) isEvent_Payload() {}
 
 func (*Event_Progress) isEvent_Payload() {}
+
+func (*Event_Lifecycle) isEvent_Payload() {}
+
+// 任务终态汇报（DONE/FAILED/CANCELLED）。控制面收到后更新 tasks 表，
+// 并按 scene 约定解析 result_json 登记产物（如 lit-workflow 的 papers 数组）。
+type TaskLifecycleEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	State         string                 `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`                             // 终态: DONE / FAILED / CANCELLED
+	Detail        string                 `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`                           // 人话说明
+	ResultJson    string                 `protobuf:"bytes,3,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"` // 结构化结果（scene 自定义 schema）
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskLifecycleEvent) Reset() {
+	*x = TaskLifecycleEvent{}
+	mi := &file_rw_v1_event_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskLifecycleEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskLifecycleEvent) ProtoMessage() {}
+
+func (x *TaskLifecycleEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_rw_v1_event_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskLifecycleEvent.ProtoReflect.Descriptor instead.
+func (*TaskLifecycleEvent) Descriptor() ([]byte, []int) {
+	return file_rw_v1_event_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *TaskLifecycleEvent) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *TaskLifecycleEvent) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *TaskLifecycleEvent) GetResultJson() string {
+	if x != nil {
+		return x.ResultJson
+	}
+	return ""
+}
 
 // 集成调用（工具名/输入摘要/耗时/成败）
 type ToolCallEvent struct {
@@ -166,7 +244,7 @@ type ToolCallEvent struct {
 
 func (x *ToolCallEvent) Reset() {
 	*x = ToolCallEvent{}
-	mi := &file_rw_v1_event_proto_msgTypes[1]
+	mi := &file_rw_v1_event_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -178,7 +256,7 @@ func (x *ToolCallEvent) String() string {
 func (*ToolCallEvent) ProtoMessage() {}
 
 func (x *ToolCallEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_rw_v1_event_proto_msgTypes[1]
+	mi := &file_rw_v1_event_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -191,7 +269,7 @@ func (x *ToolCallEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCallEvent.ProtoReflect.Descriptor instead.
 func (*ToolCallEvent) Descriptor() ([]byte, []int) {
-	return file_rw_v1_event_proto_rawDescGZIP(), []int{1}
+	return file_rw_v1_event_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ToolCallEvent) GetToolName() string {
@@ -241,7 +319,7 @@ type TokenUsageEvent struct {
 
 func (x *TokenUsageEvent) Reset() {
 	*x = TokenUsageEvent{}
-	mi := &file_rw_v1_event_proto_msgTypes[2]
+	mi := &file_rw_v1_event_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -253,7 +331,7 @@ func (x *TokenUsageEvent) String() string {
 func (*TokenUsageEvent) ProtoMessage() {}
 
 func (x *TokenUsageEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_rw_v1_event_proto_msgTypes[2]
+	mi := &file_rw_v1_event_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -266,7 +344,7 @@ func (x *TokenUsageEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenUsageEvent.ProtoReflect.Descriptor instead.
 func (*TokenUsageEvent) Descriptor() ([]byte, []int) {
-	return file_rw_v1_event_proto_rawDescGZIP(), []int{2}
+	return file_rw_v1_event_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *TokenUsageEvent) GetModel() string {
@@ -301,7 +379,7 @@ type ProgressEvent struct {
 
 func (x *ProgressEvent) Reset() {
 	*x = ProgressEvent{}
-	mi := &file_rw_v1_event_proto_msgTypes[3]
+	mi := &file_rw_v1_event_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -313,7 +391,7 @@ func (x *ProgressEvent) String() string {
 func (*ProgressEvent) ProtoMessage() {}
 
 func (x *ProgressEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_rw_v1_event_proto_msgTypes[3]
+	mi := &file_rw_v1_event_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -326,7 +404,7 @@ func (x *ProgressEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProgressEvent.ProtoReflect.Descriptor instead.
 func (*ProgressEvent) Descriptor() ([]byte, []int) {
-	return file_rw_v1_event_proto_rawDescGZIP(), []int{3}
+	return file_rw_v1_event_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ProgressEvent) GetMessage() string {
@@ -352,7 +430,7 @@ type PushEventsResponse struct {
 
 func (x *PushEventsResponse) Reset() {
 	*x = PushEventsResponse{}
-	mi := &file_rw_v1_event_proto_msgTypes[4]
+	mi := &file_rw_v1_event_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -364,7 +442,7 @@ func (x *PushEventsResponse) String() string {
 func (*PushEventsResponse) ProtoMessage() {}
 
 func (x *PushEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rw_v1_event_proto_msgTypes[4]
+	mi := &file_rw_v1_event_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -377,7 +455,7 @@ func (x *PushEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushEventsResponse.ProtoReflect.Descriptor instead.
 func (*PushEventsResponse) Descriptor() ([]byte, []int) {
-	return file_rw_v1_event_proto_rawDescGZIP(), []int{4}
+	return file_rw_v1_event_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PushEventsResponse) GetReceived() int64 {
@@ -396,7 +474,7 @@ type WatchEventsRequest struct {
 
 func (x *WatchEventsRequest) Reset() {
 	*x = WatchEventsRequest{}
-	mi := &file_rw_v1_event_proto_msgTypes[5]
+	mi := &file_rw_v1_event_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -408,7 +486,7 @@ func (x *WatchEventsRequest) String() string {
 func (*WatchEventsRequest) ProtoMessage() {}
 
 func (x *WatchEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rw_v1_event_proto_msgTypes[5]
+	mi := &file_rw_v1_event_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -421,7 +499,7 @@ func (x *WatchEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchEventsRequest.ProtoReflect.Descriptor instead.
 func (*WatchEventsRequest) Descriptor() ([]byte, []int) {
-	return file_rw_v1_event_proto_rawDescGZIP(), []int{5}
+	return file_rw_v1_event_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *WatchEventsRequest) GetTaskId() string {
@@ -435,7 +513,7 @@ var File_rw_v1_event_proto protoreflect.FileDescriptor
 
 var file_rw_v1_event_proto_rawDesc = string([]byte{
 	0x0a, 0x11, 0x72, 0x77, 0x2f, 0x76, 0x31, 0x2f, 0x65, 0x76, 0x65, 0x6e, 0x74, 0x2e, 0x70, 0x72,
-	0x6f, 0x74, 0x6f, 0x12, 0x05, 0x72, 0x77, 0x2e, 0x76, 0x31, 0x22, 0x95, 0x02, 0x0a, 0x05, 0x45,
+	0x6f, 0x74, 0x6f, 0x12, 0x05, 0x72, 0x77, 0x2e, 0x76, 0x31, 0x22, 0xd0, 0x02, 0x0a, 0x05, 0x45,
 	0x76, 0x65, 0x6e, 0x74, 0x12, 0x19, 0x0a, 0x08, 0x65, 0x76, 0x65, 0x6e, 0x74, 0x5f, 0x69, 0x64,
 	0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x07, 0x65, 0x76, 0x65, 0x6e, 0x74, 0x49, 0x64, 0x12,
 	0x17, 0x0a, 0x07, 0x74, 0x61, 0x73, 0x6b, 0x5f, 0x69, 0x64, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09,
@@ -452,8 +530,18 @@ var file_rw_v1_event_proto_rawDesc = string([]byte{
 	0x61, 0x67, 0x65, 0x12, 0x32, 0x0a, 0x08, 0x70, 0x72, 0x6f, 0x67, 0x72, 0x65, 0x73, 0x73, 0x18,
 	0x0c, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x14, 0x2e, 0x72, 0x77, 0x2e, 0x76, 0x31, 0x2e, 0x50, 0x72,
 	0x6f, 0x67, 0x72, 0x65, 0x73, 0x73, 0x45, 0x76, 0x65, 0x6e, 0x74, 0x48, 0x00, 0x52, 0x08, 0x70,
-	0x72, 0x6f, 0x67, 0x72, 0x65, 0x73, 0x73, 0x42, 0x09, 0x0a, 0x07, 0x70, 0x61, 0x79, 0x6c, 0x6f,
-	0x61, 0x64, 0x22, 0xa2, 0x01, 0x0a, 0x0d, 0x54, 0x6f, 0x6f, 0x6c, 0x43, 0x61, 0x6c, 0x6c, 0x45,
+	0x72, 0x6f, 0x67, 0x72, 0x65, 0x73, 0x73, 0x12, 0x39, 0x0a, 0x09, 0x6c, 0x69, 0x66, 0x65, 0x63,
+	0x79, 0x63, 0x6c, 0x65, 0x18, 0x0d, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x19, 0x2e, 0x72, 0x77, 0x2e,
+	0x76, 0x31, 0x2e, 0x54, 0x61, 0x73, 0x6b, 0x4c, 0x69, 0x66, 0x65, 0x63, 0x79, 0x63, 0x6c, 0x65,
+	0x45, 0x76, 0x65, 0x6e, 0x74, 0x48, 0x00, 0x52, 0x09, 0x6c, 0x69, 0x66, 0x65, 0x63, 0x79, 0x63,
+	0x6c, 0x65, 0x42, 0x09, 0x0a, 0x07, 0x70, 0x61, 0x79, 0x6c, 0x6f, 0x61, 0x64, 0x22, 0x63, 0x0a,
+	0x12, 0x54, 0x61, 0x73, 0x6b, 0x4c, 0x69, 0x66, 0x65, 0x63, 0x79, 0x63, 0x6c, 0x65, 0x45, 0x76,
+	0x65, 0x6e, 0x74, 0x12, 0x14, 0x0a, 0x05, 0x73, 0x74, 0x61, 0x74, 0x65, 0x18, 0x01, 0x20, 0x01,
+	0x28, 0x09, 0x52, 0x05, 0x73, 0x74, 0x61, 0x74, 0x65, 0x12, 0x16, 0x0a, 0x06, 0x64, 0x65, 0x74,
+	0x61, 0x69, 0x6c, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x64, 0x65, 0x74, 0x61, 0x69,
+	0x6c, 0x12, 0x1f, 0x0a, 0x0b, 0x72, 0x65, 0x73, 0x75, 0x6c, 0x74, 0x5f, 0x6a, 0x73, 0x6f, 0x6e,
+	0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0a, 0x72, 0x65, 0x73, 0x75, 0x6c, 0x74, 0x4a, 0x73,
+	0x6f, 0x6e, 0x22, 0xa2, 0x01, 0x0a, 0x0d, 0x54, 0x6f, 0x6f, 0x6c, 0x43, 0x61, 0x6c, 0x6c, 0x45,
 	0x76, 0x65, 0x6e, 0x74, 0x12, 0x1b, 0x0a, 0x09, 0x74, 0x6f, 0x6f, 0x6c, 0x5f, 0x6e, 0x61, 0x6d,
 	0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x74, 0x6f, 0x6f, 0x6c, 0x4e, 0x61, 0x6d,
 	0x65, 0x12, 0x23, 0x0a, 0x0d, 0x69, 0x6e, 0x70, 0x75, 0x74, 0x5f, 0x73, 0x75, 0x6d, 0x6d, 0x61,
@@ -508,28 +596,30 @@ func file_rw_v1_event_proto_rawDescGZIP() []byte {
 	return file_rw_v1_event_proto_rawDescData
 }
 
-var file_rw_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_rw_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_rw_v1_event_proto_goTypes = []any{
 	(*Event)(nil),              // 0: rw.v1.Event
-	(*ToolCallEvent)(nil),      // 1: rw.v1.ToolCallEvent
-	(*TokenUsageEvent)(nil),    // 2: rw.v1.TokenUsageEvent
-	(*ProgressEvent)(nil),      // 3: rw.v1.ProgressEvent
-	(*PushEventsResponse)(nil), // 4: rw.v1.PushEventsResponse
-	(*WatchEventsRequest)(nil), // 5: rw.v1.WatchEventsRequest
+	(*TaskLifecycleEvent)(nil), // 1: rw.v1.TaskLifecycleEvent
+	(*ToolCallEvent)(nil),      // 2: rw.v1.ToolCallEvent
+	(*TokenUsageEvent)(nil),    // 3: rw.v1.TokenUsageEvent
+	(*ProgressEvent)(nil),      // 4: rw.v1.ProgressEvent
+	(*PushEventsResponse)(nil), // 5: rw.v1.PushEventsResponse
+	(*WatchEventsRequest)(nil), // 6: rw.v1.WatchEventsRequest
 }
 var file_rw_v1_event_proto_depIdxs = []int32{
-	1, // 0: rw.v1.Event.tool_call:type_name -> rw.v1.ToolCallEvent
-	2, // 1: rw.v1.Event.token_usage:type_name -> rw.v1.TokenUsageEvent
-	3, // 2: rw.v1.Event.progress:type_name -> rw.v1.ProgressEvent
-	0, // 3: rw.v1.EventService.PushEvents:input_type -> rw.v1.Event
-	5, // 4: rw.v1.EventService.WatchEvents:input_type -> rw.v1.WatchEventsRequest
-	4, // 5: rw.v1.EventService.PushEvents:output_type -> rw.v1.PushEventsResponse
-	0, // 6: rw.v1.EventService.WatchEvents:output_type -> rw.v1.Event
-	5, // [5:7] is the sub-list for method output_type
-	3, // [3:5] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	2, // 0: rw.v1.Event.tool_call:type_name -> rw.v1.ToolCallEvent
+	3, // 1: rw.v1.Event.token_usage:type_name -> rw.v1.TokenUsageEvent
+	4, // 2: rw.v1.Event.progress:type_name -> rw.v1.ProgressEvent
+	1, // 3: rw.v1.Event.lifecycle:type_name -> rw.v1.TaskLifecycleEvent
+	0, // 4: rw.v1.EventService.PushEvents:input_type -> rw.v1.Event
+	6, // 5: rw.v1.EventService.WatchEvents:input_type -> rw.v1.WatchEventsRequest
+	5, // 6: rw.v1.EventService.PushEvents:output_type -> rw.v1.PushEventsResponse
+	0, // 7: rw.v1.EventService.WatchEvents:output_type -> rw.v1.Event
+	6, // [6:8] is the sub-list for method output_type
+	4, // [4:6] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_rw_v1_event_proto_init() }
@@ -541,6 +631,7 @@ func file_rw_v1_event_proto_init() {
 		(*Event_ToolCall)(nil),
 		(*Event_TokenUsage)(nil),
 		(*Event_Progress)(nil),
+		(*Event_Lifecycle)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -548,7 +639,7 @@ func file_rw_v1_event_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rw_v1_event_proto_rawDesc), len(file_rw_v1_event_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
