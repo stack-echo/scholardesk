@@ -3,8 +3,10 @@ module github.com/stack-echo/scholardesk/control-plane
 go 1.24.5
 
 require (
+	github.com/golang-jwt/jwt/v5 v5.2.2
 	google.golang.org/grpc v1.75.1
 	google.golang.org/protobuf v1.36.6
+	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (
