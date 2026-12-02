@@ -1,0 +1,96 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/oklog/ulid/v2"
+	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
+)
+
+// 统一错误响应（技术设计 §7）
+const (
+	CodeUnauthenticated = 40100 // 未认证（无/坏 token）
+	CodeForbidden       = 40300 // 已认证无权限（角色不够）
+)
+
+type ctxKey string
+
+const (
+	ctxClaims  ctxKey = "claims"
+	ctxTraceID ctxKey = "trace_id"
+)
+
+// ClaimsFrom 取出请求携带的身份（下游 handler 用）。
+func ClaimsFrom(r *http.Request) *authn.Claims {
+	c, _ := r.Context().Value(ctxClaims).(*authn.Claims)
+	return c
+}
+
+// TraceIDFrom 取出本请求的 trace_id。
+func TraceIDFrom(r *http.Request) string {
+	s, _ := r.Context().Value(ctxTraceID).(string)
+	return s
+}
+
+// Authz 中间件：先认证（Bearer JWT）后鉴权（角色→路由策略）。
+// 失败即 401/403 并记结构化日志（W3 #16 起同步写 audit_records——判据②的产生点）。
+// /healthz 是唯一豁免路由（技术设计 §5）。
+func Authz(secret string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/healthz" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			// trace_id 产生点：gateway 收到请求时生成/继承（§9）
+			traceID := r.Header.Get("X-Trace-Id")
+			if traceID == "" {
+				traceID = ulid.Make().String()
+			}
+
+			token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+			claims, err := authn.VerifyToken(secret, token)
+			if token == "" || err != nil {
+				deny(w, r, http.StatusUnauthorized, CodeUnauthenticated, "missing or invalid token", traceID, "")
+				return
+			}
+			if !roleAllowed(claims.Role, r) {
+				deny(w, r, http.StatusForbidden, CodeForbidden, "role not allowed on this route", traceID, claims.Role)
+				return
+			}
+			ctx := context.WithValue(r.Context(), ctxClaims, claims)
+			ctx = context.WithValue(ctx, ctxTraceID, traceID)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+}
+
+// roleAllowed 是角色→路由的鉴权策略表。
+// REST 面（/api/v1/*）是治理面：仅 admin。agent 角色的唯一通道是 gRPC EventService（§10），
+// 在 REST 面一律 403——执行面不碰治理面。
+func roleAllowed(role string, r *http.Request) bool {
+	if strings.HasPrefix(r.URL.Path, "/api/v1/") {
+		return role == authn.RoleAdmin
+	}
+	return false // 未列入 API 表的路径默认拒绝
+}
+
+func deny(w http.ResponseWriter, r *http.Request, status, code int, message, traceID, role string) {
+	// TODO(W3 #16)：同步写 audit_records（append-only），判据②的观测数据
+	slog.Warn("authz deny",
+		"trace_id", traceID, "module", "authz",
+		"path", r.URL.Path, "role", role, "code", code)
+	writeError(w, status, code, message, traceID)
+}
+
+func writeError(w http.ResponseWriter, status, code int, message, traceID string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"code": code, "message": message, "trace_id": traceID,
+	})
+}

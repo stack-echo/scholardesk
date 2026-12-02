@@ -37,7 +37,7 @@ func serve() error {
 	}
 	addr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.HTTPPort)
 	slog.Info("gateway listening", "addr", addr)
-	return http.ListenAndServe(addr, gateway.NewMux())
+	return http.ListenAndServe(addr, gateway.Authz(cfg.JWTSecret())(gateway.NewMux()))
 }
 
 // tokenCmd：control-plane token -role=admin -sub=me
