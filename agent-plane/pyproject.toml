@@ -6,6 +6,7 @@ dependencies = [
     "deepagents>=0.7.43",
     "grpcio>=1.86.0",
     "langchain-openai>=1.8.5",
+    "mcp>=2.3.0",
     "protobuf>=5.29,<6",
 ]
 
