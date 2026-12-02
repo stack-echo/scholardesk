@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package rw.v1;
+
+option go_package = "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1;rwv1";
+
+// EventService：智能体面 → 控制面的实时事件上报（双向流的一翼），
+// 以及 CLI/只读面板的事件订阅。
+service EventService {
+  // 智能体面批量上报事件（客户端流）。顺序即发生顺序。
+  rpc PushEvents(stream Event) returns (PushEventsResponse);
+  // 订阅某任务的事件流（服务端流），供 CLI 实时显示与 W7 只读面板。
+  rpc WatchEvents(WatchEventsRequest) returns (stream Event);
+}
+
+// 事件总线消息。字段冻结，只增不改类型。
+message Event {
+  string event_id = 1;            // ULID
+  string task_id = 2;
+  string trace_id = 3;            // OTel trace，贯穿全程
+  int64 at = 4;                   // Unix 秒
+  oneof payload {
+    ToolCallEvent tool_call = 10;      // 集成调用
+    TokenUsageEvent token_usage = 11;  // 模型调用
+    ProgressEvent progress = 12;       // 人话进度，给 CLI 显示
+  }
+}
+
+// 集成调用（工具名/输入摘要/耗时/成败）
+message ToolCallEvent {
+  string tool_name = 1;           // 集成注册表名: arxiv-mcp / mineru-local / ...
+  string input_summary = 2;       // 输入摘要（脱敏后，≤200 字符）
+  int64 duration_ms = 3;
+  bool success = 4;
+  string error = 5;               // 失败时的错误摘要
+}
+
+// 模型调用（模型/输入token/输出token）
+message TokenUsageEvent {
+  string model = 1;               // deepseek-chat / qwen-max / ...
+  int64 input_tokens = 2;
+  int64 output_tokens = 3;
+}
+
+// 人话进度
+message ProgressEvent {
+  string message = 1;             // 给 CLI 显示的一句话
+  int32 percent = 2;              // 0-100，未知则 0
+}
+
+message PushEventsResponse {
+  int64 received = 1;             // 服务端确认收到的事件数
+}
+
+message WatchEventsRequest {
+  string task_id = 1;             // 空串 = 订阅全部（仅本机调试）
+}

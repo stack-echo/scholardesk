@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package rw.v1;
+
+option go_package = "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1;rwv1";
+
+// AuditService：审计与溯源的对外只读查询（CLI / W7 只读面板）。
+service AuditService {
+  // 数字溯源：给定产物 + 位置，查来源文件与行号。
+  rpc QueryTrace(TraceQuery) returns (TraceResult);
+}
+
+// 溯源查询。字段冻结，只增不改类型。
+message TraceQuery {
+  string artifact = 1;            // 产物标识，如 "table2.tex"
+  string locator = 2;             // 产物内定位，如 "row3,col2"
+}
+
+message TraceResult {
+  string source_file = 1;         // 来源文件（论文/中间产物路径）
+  int64 line = 2;                 // 来源行号
+  string run_id = 3;              // 产生该数据的运行（回放锚点）
+  double confidence = 4;          // 0-1，索引匹配置信度
+}

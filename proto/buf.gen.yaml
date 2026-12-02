@@ -1,0 +1,14 @@
+version: v2
+plugins:
+  # Go：控制面
+  - remote: buf.build/protocolbuffers/go:v1.36.5
+    out: ../control-plane/gen
+    opt: paths=source_relative
+  - remote: buf.build/grpc/go:v1.5.1
+    out: ../control-plane/gen
+    opt: paths=source_relative
+  # Python：智能体面
+  - remote: buf.build/protocolbuffers/python:v29.3
+    out: ../agent-plane/gen
+  - remote: buf.build/grpc/python:v1.68.1
+    out: ../agent-plane/gen

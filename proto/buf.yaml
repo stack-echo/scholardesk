@@ -1,0 +1,17 @@
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+  # 冻结契约（技术设计 §4）优先：消息名/枚举值已在文档冻结并被两侧代码引用，
+  # 故豁免 RPC 命名、流式消息复用与枚举前缀三条规则；其余 STANDARD 全保留。
+  except:
+    - RPC_REQUEST_RESPONSE_UNIQUE
+    - RPC_REQUEST_STANDARD_NAME
+    - RPC_RESPONSE_STANDARD_NAME
+    - ENUM_VALUE_PREFIX
+    - ENUM_ZERO_VALUE_SUFFIX
+breaking:
+  use:
+    - FILE

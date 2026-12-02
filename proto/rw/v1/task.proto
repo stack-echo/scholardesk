@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package rw.v1;
+
+option go_package = "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1;rwv1";
+
+// TaskService：任务生命周期管理。
+// 调用方：CLI/网关（提交与查询）；控制面内部将 TaskRequest 投递进 Redis Stream。
+service TaskService {
+  // 提交任务。task_id 由控制面生成（ULID），随 TaskStatus 返回。
+  rpc SubmitTask(SubmitTaskRequest) returns (TaskStatus);
+  // 查询任务当前状态。
+  rpc GetTask(GetTaskRequest) returns (TaskStatus);
+  // 取消任务（幂等：已终态任务返回当前状态）。
+  rpc CancelTask(CancelTaskRequest) returns (TaskStatus);
+}
+
+// 提交请求（外部入口，不含 task_id）。
+message SubmitTaskRequest {
+  string scene = 1;               // 场景包名: lit-workflow / trace / ...
+  string action = 2;              // 动作: search / parse / build ...
+  map<string, string> args = 3;   // 动作参数（路径、query 等）
+  int64 token_budget = 4;         // 本任务 token 预算上限（成本治理下推）
+}
+
+// 内部派发载荷（控制面 → Redis Stream → 智能体面）。字段冻结，只增不改类型。
+message TaskRequest {
+  string task_id = 1;             // ULID，控制面生成
+  string scene = 2;               // 场景包名: lit-workflow / trace / ...
+  string action = 3;              // 动作: search / parse / build ...
+  map<string, string> args = 4;   // 动作参数（路径、query 等）
+  int64 token_budget = 5;         // 本任务 token 预算上限（成本治理下推）
+}
+
+message TaskStatus {
+  string task_id = 1;
+  State state = 2;
+  string detail = 3;              // 人话说明：失败原因 / 当前阶段
+  enum State {
+    PENDING = 0;
+    RUNNING = 1;
+    DONE = 2;
+    FAILED = 3;
+    CANCELLED = 4;
+  }
+}
+
+message GetTaskRequest {
+  string task_id = 1;
+}
+
+message CancelTaskRequest {
+  string task_id = 1;
+}

@@ -4,7 +4,9 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "deepagents>=0.7.43",
+    "grpcio>=1.86.0",
     "langchain-openai>=1.8.5",
+    "protobuf>=5.29,<6",
 ]
 
 [dependency-groups]
@@ -14,4 +16,8 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "gen"]
+
+[tool.ruff]
+# gen/ 是 buf 生成的桩代码，不参与 lint 与格式化
+extend-exclude = ["gen"]

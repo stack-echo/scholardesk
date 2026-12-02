@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: bufbuild/buf-setup-action@v1
-      - run: buf lint && buf build
+        # 契约测试：lint + 编译 + 重新生成必须与已提交代码零差异（技术设计 §11）
+      - run: buf lint && buf build && buf generate && git diff --exit-code
         working-directory: proto
-        # W2 补 proto 文件后生效；目录暂空时跳过
-        if: ${{ hashFiles('proto/*.proto') != '' }}
+        if: ${{ hashFiles('proto/**/*.proto') != '' }}
