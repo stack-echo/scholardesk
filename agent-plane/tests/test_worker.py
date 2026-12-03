@@ -67,7 +67,11 @@ def test_run_lit_search_full_scene():
             papers = json.loads(result_json)["papers"]
             assert len(papers) == 3
             assert papers[0]["arxiv_id"] == "2401.00001"
-            assert papers[0]["path"] == "workspace/papers/2401.00001.pdf"
+            assert papers[0]["title"] == "Graph RAG Survey"
+            assert papers[0]["authors"] == "A, B"
+            assert papers[0]["path"].endswith(
+                "2401.00001.md"
+            )  # 真实落盘点（arxiv-mcp 存储）
 
             kinds = [e.WhichOneof("payload") for e in sink.events]
             # 1 search + 3*(download+read) = 7 次 tool_call，外加 progress

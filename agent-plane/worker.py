@@ -40,6 +40,11 @@ CONSUMER = "agent-plane-1"
 
 REGISTRY_PATH = Path(__file__).resolve().parent.parent / "integrations.yaml"
 
+# arxiv-mcp 默认存储目录（可用环境变量覆盖）；下载的论文以 {id}.md 存放于此
+ARXIV_MCP_STORAGE = Path(
+    os.environ.get("ARXIV_MCP_STORAGE", Path.home() / ".arxiv-mcp-server" / "papers")
+)
+
 DATA_LEVEL_ORDER = {"L0": 0, "L1": 1, "L2": 2}  # 设计文档 §14
 
 
@@ -143,18 +148,28 @@ _ARXIV_ID_RE = re.compile(r"\b(\d{4}\.\d{4,5})(v\d+)?\b")
 
 
 def parse_search_result(text: str) -> list[dict[str, str]]:
-    """从 search_papers 返回中抽取候选。优先 JSON，退回 arXiv ID 正则。"""
+    """从 search_papers 返回中抽取候选。
+
+    arxiv-mcp 真实格式：{"papers": [{"id", "title", "authors": [...]}]}；
+    兼容顶层 list；都失败退回 arXiv ID 正则（宁缺毋假）。
+    """
+
+    def norm(p: dict[str, Any]) -> dict[str, str]:
+        authors = p.get("authors", "")
+        if isinstance(authors, list):
+            authors = ", ".join(str(a) for a in authors)
+        return {
+            "arxiv_id": str(p.get("id") or p.get("arxiv_id")),
+            "title": str(p.get("title", "")),
+            "authors": str(authors),
+        }
+
     try:
         data = json.loads(text)
+        if isinstance(data, dict) and isinstance(data.get("papers"), list):
+            return [norm(p) for p in data["papers"]]
         if isinstance(data, list):
-            return [
-                {
-                    "arxiv_id": str(p.get("id") or p.get("arxiv_id")),
-                    "title": str(p.get("title", "")),
-                    "authors": str(p.get("authors", "")),
-                }
-                for p in data
-            ]
+            return [norm(p) for p in data]
     except (json.JSONDecodeError, TypeError):
         pass
     # 自由文本：至少把 arXiv ID 抠出来（标题缺失时留空，宁缺毋假）
@@ -195,7 +210,9 @@ async def run_lit_search(
             ),  # 解析为 md（F2 的 MinerU 是深度解析，这里先走通）
         ):
             await _call_checked(arxiv, sink, tool, args)
-        papers.append({**p, "path": f"workspace/papers/{aid}.pdf"})
+        # 落盘点是 arxiv-mcp 自己的存储（下载+转 md 一体）；F2 的 MinerU 深度解析
+        # 产物才进 workspace/papers/——path 必须指真实位置，不指愿望位置
+        papers.append({**p, "path": str(ARXIV_MCP_STORAGE / f"{aid}.md")})
         sink.progress(f"已入库 {aid}", 40 + 60 * len(papers) // max(len(selected), 1))
 
     return json.dumps({"papers": papers}, ensure_ascii=False)

@@ -79,7 +79,7 @@ def main():
                     {"content": [{"type": "text", "text": "slept"}], "isError": False},
                 )
             elif name == "search_papers":
-                # F1 夹具：返回固定 JSON 候选列表
+                # F1 夹具：镜像 arxiv-mcp 真实格式 {"papers": [...]}，authors 为列表
                 reply(
                     req_id,
                     {
@@ -87,23 +87,25 @@ def main():
                             {
                                 "type": "text",
                                 "text": json.dumps(
-                                    [
-                                        {
-                                            "id": "2401.00001",
-                                            "title": "Graph RAG Survey",
-                                            "authors": "A, B",
-                                        },
-                                        {
-                                            "id": "2402.00002",
-                                            "title": "RAG Bench",
-                                            "authors": "C",
-                                        },
-                                        {
-                                            "id": "2403.00003",
-                                            "title": "Trace Everything",
-                                            "authors": "D, E",
-                                        },
-                                    ]
+                                    {
+                                        "papers": [
+                                            {
+                                                "id": "2401.00001",
+                                                "title": "Graph RAG Survey",
+                                                "authors": ["A", "B"],
+                                            },
+                                            {
+                                                "id": "2402.00002",
+                                                "title": "RAG Bench",
+                                                "authors": ["C"],
+                                            },
+                                            {
+                                                "id": "2403.00003",
+                                                "title": "Trace Everything",
+                                                "authors": ["D", "E"],
+                                            },
+                                        ]
+                                    }
                                 ),
                             }
                         ],
