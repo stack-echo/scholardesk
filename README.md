@@ -42,8 +42,20 @@
 ## 快速开始
 
 ```bash
-make dev   # 起 Redis + 控制面 + 智能体面（W2 就绪）
+# 前置：Go 1.24 / uv / Redis（brew install redis）/ buf；cp .env.example .env 并填密钥
+make redis        # 起 Redis（docker compose；或本地 redis-server）
+make server       # 终端 1：控制面（HTTP :8080 + gRPC :50051，仅 127.0.0.1）
+make worker       # 终端 2：agent 面 worker（消费任务队列）
+
+# 发一个 F1 文献检索任务（签发 admin token → 提交 → 查状态）
+TOKEN=$(control-plane/bin/control-plane token -config config.yaml -role=admin)
+curl -X POST 127.0.0.1:8080/api/v1/tasks -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"scene":"lit-workflow","action":"search","args":{"query":"graph rag survey","max_results":"3"}}'
+curl 127.0.0.1:8080/api/v1/tasks/{task_id} -H "Authorization: Bearer $TOKEN"
 ```
+
+任务全程落审计（`data/rw.db` 的 `audit_records` 表），入库文献可查（`papers` 表）。
 
 ## 文档导航
 
