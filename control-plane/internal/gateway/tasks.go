@@ -4,10 +4,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/oklog/ulid/v2"
 
+	"github.com/stack-echo/scholardesk/control-plane/internal/cost"
 	"github.com/stack-echo/scholardesk/control-plane/internal/scheduler"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
 
@@ -18,6 +20,7 @@ import (
 type Deps struct {
 	Store *store.DB
 	Sched *scheduler.Scheduler
+	Cost  *cost.Ledger
 }
 
 // NewMuxWithDeps 注册完整路由（§5 冻结表的 W2 子集）。
@@ -48,6 +51,24 @@ func (d *Deps) handleSubmitTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	taskID := ulid.Make().String()
+
+	// 成本治理下推（§5/判据④）：提交即占位扣减，预算耗尽→402 拒绝并记审计
+	if d.Cost != nil && body.TokenBudget > 0 {
+		if err := d.Cost.Reserve(r.Context(), taskID, body.TokenBudget); err != nil {
+			if errors.Is(err, cost.ErrBudgetExceeded) {
+				_ = d.Store.InsertAudit(&store.Audit{
+					EventID: ulid.Make().String(), TraceID: TraceIDFrom(r), Actor: "u0",
+					Type: "cost_deny", Target: "POST /api/v1/tasks",
+					Summary: fmt.Sprintf("token_budget=%d rejected", body.TokenBudget), OK: false,
+				})
+				writeError(w, http.StatusPaymentRequired, 40001, "token budget exceeded", TraceIDFrom(r))
+				return
+			}
+			writeError(w, http.StatusInternalServerError, 50000, "reserve budget failed", TraceIDFrom(r))
+			return
+		}
+	}
+
 	argsJSON, _ := json.Marshal(body.Args)
 	if err := d.Store.InsertTask(&store.Task{
 		TaskID: taskID, Scene: body.Scene, Action: body.Action, ArgsJSON: string(argsJSON),

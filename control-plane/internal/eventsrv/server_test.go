@@ -31,7 +31,7 @@ func dialer(t *testing.T) (*store.DB, func(context.Context, string) (net.Conn, e
 
 	lis := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer(grpc.StreamInterceptor(AgentOnlyInterceptor(testSecret)))
-	rwv1.RegisterEventServiceServer(srv, New(db))
+	rwv1.RegisterEventServiceServer(srv, New(db, nil))
 	go srv.Serve(lis)
 	t.Cleanup(srv.Stop)
 	return db, func(ctx context.Context, _ string) (net.Conn, error) {

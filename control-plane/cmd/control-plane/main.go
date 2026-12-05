@@ -15,6 +15,7 @@ import (
 
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
 	"github.com/stack-echo/scholardesk/control-plane/internal/config"
+	"github.com/stack-echo/scholardesk/control-plane/internal/cost"
 	"github.com/stack-echo/scholardesk/control-plane/internal/eventsrv"
 	"github.com/stack-echo/scholardesk/control-plane/internal/gateway"
 	"github.com/stack-echo/scholardesk/control-plane/internal/scheduler"
@@ -61,6 +62,13 @@ func serve() error {
 		return err
 	}
 
+	// 成本治理：初始化周预算（幂等），预留/结算走 Lua 原子扣减
+	ledger := cost.New(cfg.Redis.Addr)
+	defer ledger.Close()
+	if err := ledger.EnsureBudget(ctx, cfg.Cost.WeeklyBudgetTokens); err != nil {
+		return fmt.Errorf("ensure budget: %w", err)
+	}
+
 	// gRPC：agent 面唯一通道（role=agent 强制）
 	grpcAddr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.GRPCPort)
 	lis, err := net.Listen("tcp", grpcAddr)
@@ -68,7 +76,7 @@ func serve() error {
 		return fmt.Errorf("listen grpc: %w", err)
 	}
 	grpcSrv := grpc.NewServer(grpc.StreamInterceptor(eventsrv.AgentOnlyInterceptor(cfg.JWTSecret())))
-	rwv1.RegisterEventServiceServer(grpcSrv, eventsrv.New(db))
+	rwv1.RegisterEventServiceServer(grpcSrv, eventsrv.New(db, ledger))
 	go func() {
 		if err := grpcSrv.Serve(lis); err != nil {
 			slog.Error("grpc serve failed", "err", err)
@@ -76,7 +84,7 @@ func serve() error {
 	}()
 
 	// HTTP gateway
-	deps := &gateway.Deps{Store: db, Sched: sched}
+	deps := &gateway.Deps{Store: db, Sched: sched, Cost: ledger}
 	httpAddr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.HTTPPort)
 	slog.Info("gateway listening", "http", httpAddr, "grpc", grpcAddr)
 	return http.ListenAndServe(httpAddr, gateway.Authz(cfg.JWTSecret(), db)(gateway.NewMuxWithDeps(deps)))

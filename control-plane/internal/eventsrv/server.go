@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
+	"github.com/stack-echo/scholardesk/control-plane/internal/cost"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
 
 	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
@@ -25,9 +26,10 @@ import (
 type Server struct {
 	rwv1.UnimplementedEventServiceServer
 	store *store.DB
+	cost  *cost.Ledger
 }
 
-func New(db *store.DB) *Server { return &Server{store: db} }
+func New(db *store.DB, ledger *cost.Ledger) *Server { return &Server{store: db, cost: ledger} }
 
 // PushEvents：客户端流，agent 面批量上报事件。
 // 每个事件写一条 audit_records（append-only）；lifecycle 事件驱动任务终态与产物登记。
@@ -55,8 +57,22 @@ func (s *Server) handle(ev *rwv1.Event) {
 		s.insertAudit(ev, "tool_call", p.ToolCall.ToolName, p.ToolCall.InputSummary,
 			p.ToolCall.Success, 0, 0)
 	case *rwv1.Event_TokenUsage:
-		s.insertAudit(ev, "token_usage", p.TokenUsage.Model, "", true,
-			p.TokenUsage.InputTokens, p.TokenUsage.OutputTokens)
+		tu := p.TokenUsage
+		s.insertAudit(ev, "token_usage", tu.Model, "", true, tu.InputTokens, tu.OutputTokens)
+		// 成本台账（判据④的对账数据源）+ 累计实际用量（lifecycle 结算用）
+		if s.cost != nil {
+			ctx := context.Background()
+			if err := s.store.InsertCostLedger(&store.CostEntry{
+				TaskID: ev.TaskId, Model: tu.Model,
+				TokensIn: tu.InputTokens, TokensOut: tu.OutputTokens,
+				PriceMicro: cost.PriceMicro(tu.Model, tu.InputTokens, tu.OutputTokens),
+			}); err != nil {
+				slog.Error("insert cost ledger failed", "task_id", ev.TaskId, "err", err)
+			}
+			if err := s.cost.AddUsage(ctx, ev.TaskId, tu.InputTokens+tu.OutputTokens); err != nil {
+				slog.Error("add usage failed", "task_id", ev.TaskId, "err", err)
+			}
+		}
 	case *rwv1.Event_Progress:
 		s.insertAudit(ev, "progress", "", p.Progress.Message, true, 0, 0)
 	case *rwv1.Event_Lifecycle:
@@ -69,6 +85,18 @@ func (s *Server) handle(ev *rwv1.Event) {
 
 func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
 	s.insertAudit(ev, "lifecycle", "", lc.Detail, lc.State == "DONE", 0, 0)
+	// 结算：按实际用量退预留差额（占位扣减的对称操作，§5 数据流）
+	if s.cost != nil {
+		ctx := context.Background()
+		if used, err := s.cost.GetUsage(ctx, ev.TaskId); err == nil && used >= 0 {
+			if refund, err := s.cost.Settle(ctx, ev.TaskId, used); err != nil {
+				slog.Error("settle failed", "task_id", ev.TaskId, "err", err)
+			} else if refund > 0 {
+				slog.Info("budget settled", "task_id", ev.TaskId, "used", used, "refund", refund)
+			}
+			_ = s.cost.ClearUsage(ctx, ev.TaskId)
+		}
+	}
 	if err := s.store.FinishTask(ev.TaskId, lc.State, lc.Detail); err != nil {
 		slog.Error("finish task failed", "task_id", ev.TaskId, "err", err)
 		return

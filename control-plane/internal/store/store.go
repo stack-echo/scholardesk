@@ -167,6 +167,24 @@ func (d *DB) InsertAudit(a *Audit) error {
 	return err
 }
 
+// CostEntry 对应 cost_ledger 表（与服务商账单对账用——判据④）。
+type CostEntry struct {
+	TaskID     string
+	Model      string
+	TokensIn   int64
+	TokensOut  int64
+	PriceMicro int64
+}
+
+// InsertCostLedger 追加成本台账（append-only）。
+func (d *DB) InsertCostLedger(e *CostEntry) error {
+	_, err := d.db.Exec(
+		`INSERT INTO cost_ledger(task_id, model, tokens_in, tokens_out, price_micro, created_at)
+		 VALUES (?,?,?,?,?,?)`,
+		e.TaskID, e.Model, e.TokensIn, e.TokensOut, e.PriceMicro, time.Now().Unix())
+	return err
+}
+
 // Paper 对应 papers 表。
 type Paper struct {
 	ArxivID string
