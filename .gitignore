@@ -36,3 +36,6 @@ evals/output/
 
 # Go 构建产物
 /control-plane/control-plane
+
+# 解析器缓存（mineru/docling 丢在 CWD 的内容寻址 blob）
+blobs/

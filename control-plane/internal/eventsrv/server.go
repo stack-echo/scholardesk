@@ -68,7 +68,12 @@ func (s *Server) handle(ev *rwv1.Event) {
 
 	switch p := ev.Payload.(type) {
 	case *rwv1.Event_ToolCall:
-		s.insertAudit(ev, "tool_call", p.ToolCall.ToolName, p.ToolCall.InputSummary,
+		summary := p.ToolCall.InputSummary
+		if !p.ToolCall.Success && p.ToolCall.Error != "" {
+			// 失败原因的留痕（判据②的观测数据源）：summary 带 error 尾部
+			summary = summary + " | error: " + p.ToolCall.Error
+		}
+		s.insertAudit(ev, "tool_call", p.ToolCall.ToolName, summary,
 			p.ToolCall.Success, 0, 0)
 	case *rwv1.Event_TokenUsage:
 		tu := p.TokenUsage

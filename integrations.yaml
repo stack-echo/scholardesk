@@ -24,6 +24,7 @@ integrations:
     scene: parse
     data_level_max: L1   # 本地引擎；--remote 出口必须被接入层封死（4.x 默认云端 mineru.net！）
     forbid_args: ["--remote"]   # 接入层渲染命令后逐 token 拦截（integrations.py CLIIntegration）
+    timeout_sec: 900   # 长论文（70+ 页）CPU 解析可能 5 分钟级，默认 300s 不够
     fallback: docling
     version_locked: "4.x"
     command: "mineru parse {input} -p all -o {output}"
@@ -34,6 +35,7 @@ integrations:
     scene: parse
     data_level_max: L1
     command: "docling convert {input} --to md --output {output}"
+    timeout_sec: 900   # 与 mineru 同理，长论文留足余量
     note: "F2 兜底。会议模板行号混入正文（MinerU 是孤立成行），产出需行号剥离后处理"
   - name: grobid
     kind: api

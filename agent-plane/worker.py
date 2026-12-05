@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import re
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -50,6 +51,9 @@ REGISTRY_PATH = Path(__file__).resolve().parent.parent / "integrations.yaml"
 ARXIV_MCP_STORAGE = Path(
     os.environ.get("ARXIV_MCP_STORAGE", Path.home() / ".arxiv-mcp-server" / "papers")
 )
+
+# F2 解析产物的落盘目录（仓库 workspace/papers/，gitignore）
+WORKSPACE_PAPERS = Path(__file__).resolve().parent.parent / "workspace" / "papers"
 
 
 def make_agent_token(secret: str) -> str:
@@ -211,12 +215,90 @@ async def run_lit_search(
     return json.dumps({"papers": papers}, ensure_ascii=False)
 
 
+# ---- F2 场景：PDF 解析 ----
+
+_LINE_NO_RE = re.compile(r"^\d{1,4}$")
+
+
+def strip_line_numbers(text: str) -> str:
+    r"""剥掉孤立成行的行号（CVPR/NeurIPS 在审格式的侧栏行号）。
+
+    MinerU 保留行号但孤立成行（试用笔记：546 行 ^\d{3}$），确定性后处理即可；
+    Docling 把行号混进正文句子，无确定性解法——这正是 MinerU 主力的原因。
+    """
+    return "\n".join(
+        line for line in text.splitlines() if not _LINE_NO_RE.match(line.strip())
+    )
+
+
+async def run_parse_pdf(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """解析一篇 PDF → md（去行号）落 workspace/papers/，返回 result_json。
+
+    走统一接入层：§14 校验 → mineru（失败自动降级 docling，审计留痕）。
+    在审论文按 L1（§14），args.data_level 可显式声明。
+    """
+    pdf = task.args["input"]
+    data_level = task.args.get("data_level", "L1")
+    stem = Path(pdf).stem
+    work_dir = Path(tempfile.mkdtemp(prefix=f"parse-{stem}-"))
+    # mineru 的 -o 是文件路径；docling 的 --output 是目录。统一传"文件形路径"：
+    # mineru 恰好写到这；docling 会把它当目录建，产物在里面，rglob 兜底找回
+    out_path = work_dir / f"{stem}.md"
+
+    sink.progress(f"解析 PDF: {Path(pdf).name}", 20)
+    res = await hub.invoke(
+        "mineru",
+        "parse",
+        {"input": pdf, "output": str(out_path)},
+        sink,
+        data_level=data_level,
+    )
+
+    # 找产物 md：output 是文件（mineru）直接用；是目录（docling）取 stem 同名或最新
+    if out_path.is_file():
+        md = out_path
+    else:
+        mds = sorted(
+            (p for p in work_dir.rglob("*.md") if p.is_file()),
+            key=lambda p: p.stat().st_mtime,
+        )
+        if not mds:
+            raise RuntimeError(
+                f"{res.integration} produced no markdown under {work_dir}"
+            )
+        md = next((p for p in mds if p.stem == stem), mds[-1])
+
+    text = strip_line_numbers(md.read_text(encoding="utf-8"))
+    WORKSPACE_PAPERS.mkdir(parents=True, exist_ok=True)
+    dest = WORKSPACE_PAPERS / f"{stem}.md"
+    dest.write_text(text, encoding="utf-8")
+    sink.progress(f"已产出 {dest.name}（{len(text)} chars）", 90)
+
+    return json.dumps(
+        {
+            "parsed": [
+                {
+                    "input": pdf,
+                    "md_path": str(dest),
+                    "engine": res.integration,
+                    "degraded_from": res.degraded_from,
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+
+
 async def run_scene(
     task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
 ) -> str:
-    """场景路由。W2 只有 lit-workflow/search。"""
+    """场景路由。W3：lit-workflow/search + parse/pdf。"""
     if task.scene == "lit-workflow" and task.action == "search":
         return await run_lit_search(task, hub, sink)
+    if task.scene == "parse" and task.action == "pdf":
+        return await run_parse_pdf(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 
