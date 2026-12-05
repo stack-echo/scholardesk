@@ -1,0 +1,58 @@
+# HANDOFF —— 会话/账号交接单
+
+> 新会话第一件事：**读这一个文件**，按"接续口令"执行即可接管。
+> 本文件每次收工前更新"当前状态"一节（其余是稳定的）。最后更新：2026-12-05（W3 周五收工）
+
+## 当前状态（2026-12-05）
+
+- **进度**：W1 ✅ W2 ✅（v0.1.0 已发布）｜W3 **5/6**：#16 #17 #18 #19 #20 全关，CI 全绿
+- **下一个任务**：**W3-21（issue #21）F3 文献 QA** —— LitQA2 sanity check + 自建 20 条 bench（主打拒答题 + 出处命中，公开基准测不了的部分）
+- **今天刚落地**：统一接入层（`agent-plane/integrations.py`，invoke 四件事 + 降级链）、F2 parse/pdf 场景（mineru 主力 / docling 兜底，10 篇真实论文 10/10）
+
+## 接续口令（直接贴给新会话）
+
+```
+继续 ScholarDesk 项目。读 docs/HANDOFF.md 接管，然后开 issue #21（F3 文献 QA）。
+```
+
+## 新会话必须知道的纪律（不可违反）
+
+1. **数据分级（设计文档 §14）**：L0 公开可过 API；L1（在审论文）只走本地工具；L2 永不进任何工具。未定级默认 L1。
+2. **conventional commits**，commit 后必 push；关 issue 用 commit message 里 `close #N`。
+3. **改代码后本地预跑 CI 同款再 push**：Go = `gofmt -l . && go vet ./... && go test ./...`；Py = `uv run ruff check . && uv run pytest -q`（都在各自目录）。
+4. **冒烟必清场**：`pkill -f worker.py`（kill pidfile 会留孤儿）、`pkill -f arxiv-mcp-server`、kill 控制面、`redis-cli shutdown nosave`、rm /tmp 临时文件。
+5. **不动冻结层**（proto 字段/Stream 键名/端口分配，见技术设计 §6）；要动先开 ADR。
+6. 冒烟脚本里**每次 Bash 调用都是新 shell**：`set -a && source .env && set +a` 必须在同一个命令里。
+
+## 环境要点（本机实测踩过的坑）
+
+- **mineru**：`~/.local/bin/mineru`（4.3.0，uv tool 装的，**~/.local/bin 不在默认 PATH**——起 worker 跑 parse 前必须 `export PATH="$HOME/.local/bin:$PATH"`）。先 `mineru server start`（自动 spawn 解析引擎 :16580，VLM 加载 1-2 分钟）。**引擎假死就删 `~/.mineru/models/.locks/*.lock` 再 restart**。2GB 模型已在 `~/.mineru/models`，别重下。
+- **mineru 的 `-o` 是文件路径不是目录**；docling 的 `--output` 是目录——worker 已兼容两种。
+- **Go OTel 全家桶钉 v1.34.0**（+ otel/log v0.10.0、auto/sdk v1.1.0、x/sys v0.29.0）；新版要 go≥1.25，本机 go1.24.5 + GOTOOLCHAIN=local。go.mod 的 `go 1.24.5` 行被 tidy 改掉要 sed 改回。
+- **arXiv 出口 IP 偶尔被限流 403**：与 UA 无关，等几小时自愈，别当 bug 调。
+- pre-commit 的 ruff-format 可能与 CI 的 ruff check 打架：提交失败若只是格式化改动，`git add -A` 后重提即可。
+- gitleaks 拦高熵字符串：测试密钥用 `strings.Repeat("s",32)` 这类构造，别写真随机串。
+
+## 事实层地图（单一事实源纪律）
+
+| 问题 | 去哪看 |
+|---|---|
+| 项目为什么这样设计 | `docs/方案与策略`（方案 v1.8）+ `docs/design/科研工作台设计文档.md`（v1.3，§14 数据分级/§15 界面形态） |
+| 已定案不许重开的决策 | `docs/adr/`（ADR-001~005） |
+| 每天干了什么/坑 | `docs/devlog/YYYY-MM-DD.md` |
+| 评测怎么算过 | `docs/evals/评测设计.md`（v1.4：判据拆实验层/观测层） |
+| 接下来做什么 | `gh issue list`（W3 剩 #21；W4 起看排期表） |
+| 集成清单与状态 | `integrations.yaml`（声明源，注册表纪律见文件头注释） |
+
+## W3-21 开工提示（F3 文献 QA）
+
+- 前置都就绪：统一接入层（LLM 调用也走 invoke，成本事件免费得）、F2 产物（`workspace/papers/*.md`，mineru 产物带 `<!-- page N -->` locator——出处命中就用它）
+- 模型纪律：被测 deepseek-chat 级；judge 异家强模型（qwen-max 或 deepseek-reasoner），judge 只在 L2/L3 触发且结果缓存
+- 评测设计 v1.4 §6：判据拆实验层（主，可重复自动化）+ 观测层（辅）
+- 自建 bench 出题用**已发表**论文，别用在审稿件（否则测试管线自己被 §14 卡住）
+- 红线：周投入 ≤16h；连续两周低于假设立即砍 scope（首选砍 F7）
+
+## 交接方案本身的说明
+
+- 本文件 + devlog + ADR + issues = 完整上下文，不依赖任何会话记录
+- 每次收工：更新"当前状态"一节 → commit → push。这三步就是交接动作的全部
