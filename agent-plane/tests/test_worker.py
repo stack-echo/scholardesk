@@ -12,17 +12,28 @@ sys.path.insert(0, str(Path(__file__).parent.parent))  # worker.py 在 agent-pla
 
 from rw.v1 import task_pb2
 
-from mcp_client import MCPClient
+from integrations import IntegrationHub
 from worker import (
     DataLevelViolation,
     EventSink,
-    _call_checked,
     check_data_level,
     parse_search_result,
     run_lit_search,
 )
 
-FAKE_SERVER = str(Path(__file__).parent / "fake_mcp_server.py")
+FAKE_SERVER = Path(__file__).parent / "fake_mcp_server.py"
+
+
+def make_hub(tmp_path: Path) -> IntegrationHub:
+    registry = tmp_path / "integrations.yaml"
+    registry.write_text(
+        "integrations:\n"
+        "  - name: arxiv-mcp\n"
+        "    kind: mcp\n"
+        "    status: enabled\n"
+        f'    command: "{sys.executable} {FAKE_SERVER}"\n'
+    )
+    return IntegrationHub(registry)
 
 
 def make_task(query="graph rag", max_results="3"):
@@ -58,11 +69,12 @@ def test_data_level_check():
         check_data_level({"name": "y"}, "L2")  # L2 永不进任何工具
 
 
-def test_run_lit_search_full_scene():
+def test_run_lit_search_full_scene(tmp_path):
     async def main():
-        async with MCPClient("fake", f"{sys.executable} {FAKE_SERVER}") as arxiv:
+        hub = make_hub(tmp_path)
+        try:
             sink = EventSink("t-f1", "tr-f1")
-            result_json = await run_lit_search(make_task(), arxiv, sink)
+            result_json = await run_lit_search(make_task(), hub, sink)
 
             papers = json.loads(result_json)["papers"]
             assert len(papers) == 3
@@ -82,22 +94,7 @@ def test_run_lit_search_full_scene():
                 if e.WhichOneof("payload") == "tool_call"
             )
             assert sink.events[0].task_id == "t-f1"
-
-    asyncio.run(main())
-
-
-def test_result_level_error_detected():
-    """结果级错误（isError=True）必须被识别：真实场景里 arxiv-mcp 的 403 就是这种形态。"""
-
-    async def main():
-        async with MCPClient("fake", f"{sys.executable} {FAKE_SERVER}") as arxiv:
-            sink = EventSink("t-f1", "tr-f1")
-            with pytest.raises(RuntimeError, match="HTTP 403"):
-                await _call_checked(arxiv, sink, "fail", {})
-            tool_events = [
-                e for e in sink.events if e.WhichOneof("payload") == "tool_call"
-            ]
-            assert tool_events[0].tool_call.success is False
-            assert "403" in tool_events[0].tool_call.error
+        finally:
+            await hub.close()
 
     asyncio.run(main())

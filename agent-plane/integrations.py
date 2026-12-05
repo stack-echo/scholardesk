@@ -1,0 +1,263 @@
+"""统一接入层（设计文档 §10.3）：所有外部工具调用必须穿过 IntegrationHub.invoke。
+
+invoke 固定四件事：数据分级校验（§14，越限拒绝并记审计）→ 调真实工具
+→ 写审计事件 → 上报成本事件。审计与成本因此免费获得，换工具只动 adapter。
+
+降级：调用失败且注册表有 fallback → 自动转备用，审计事件记 degraded: a→b。
+适配器：mcp（MCPClient 管 stdio 生命周期）/ cli（subprocess + 超时 + 返回码检查）。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import shlex
+import shutil
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+from opentelemetry import trace
+
+from mcp_client import MCPClient
+
+DATA_LEVEL_ORDER = {"L0": 0, "L1": 1, "L2": 2}  # 设计文档 §14
+
+DEFAULT_CLI_TIMEOUT_SEC = 300  # CLI 类默认 5 分钟（PDF 解析是分钟级活）
+
+
+class DataLevelViolation(Exception):
+    """任务数据级超过集成允许的 data_level_max——拒绝，判据②流量。"""
+
+
+class IntegrationError(Exception):
+    """适配器层失败（返回码非零 / 超时 / 违禁参数 / 结果级错误）。"""
+
+
+def check_data_level(entry: dict[str, Any], required: str) -> None:
+    """invoke 四件事之一：数据分级校验（§14）。未定级默认按 L1。"""
+    allowed = entry.get("data_level_max", "L1")
+    if DATA_LEVEL_ORDER[required] > DATA_LEVEL_ORDER[allowed]:
+        raise DataLevelViolation(
+            f"{entry['name']} allows {allowed}, task requires {required}"
+        )
+
+
+@dataclass
+class InvokeResult:
+    text: str
+    integration: str  # 实际出活的集成（降级时是 fallback 的名）
+    duration_ms: int
+    degraded_from: str | None = None
+    usage: tuple[int, int] | None = None  # (input_tokens, output_tokens)，LLM 集成才有
+
+
+def _summarize(args: dict[str, Any]) -> str:
+    return ", ".join(str(v) for v in args.values())[:60]
+
+
+# ---- 适配器 ----
+
+
+class Integration:
+    """适配器基类：持注册表条目，子类实现 start/close/call/health_check。"""
+
+    def __init__(self, entry: dict[str, Any]) -> None:
+        self.entry = entry
+        self.name: str = entry["name"]
+
+    async def start(self) -> None: ...
+
+    async def close(self) -> None: ...
+
+    async def health_check(self) -> bool:
+        raise NotImplementedError
+
+    async def call(self, tool: str, args: dict[str, Any]) -> str:
+        raise NotImplementedError
+
+
+class MCPIntegration(Integration):
+    """MCP 类：mcp_client 统一管 stdio 进程生命周期（崩溃重连、超时）。"""
+
+    async def start(self) -> None:
+        self._client = MCPClient(
+            self.name, self.entry["command"], self.entry.get("env")
+        )
+        await self._client.start()
+
+    async def close(self) -> None:
+        await self._client.close()
+
+    async def health_check(self) -> bool:
+        try:
+            await self._client.list_tools()
+            return True
+        except Exception:  # noqa: BLE001  探活语义就是"任何异常=不健康"
+            return False
+
+    async def call(self, tool: str, args: dict[str, Any]) -> str:
+        """协议层错误（MCPError）与结果级错误（isError=True）都归一成 raise。"""
+        res = await self._client.call_tool(tool, args)
+        text = res.content[0].text if res.content else ""
+        # mcp SDK 2.x 字段名是 is_error（1.x 时代序列化别名 isError），两个都查
+        if getattr(res, "is_error", getattr(res, "isError", False)):
+            raise IntegrationError(f"{tool} returned error: {text[:200]}")
+        return text
+
+
+class CLIIntegration(Integration):
+    """CLI 类：subprocess + 超时 + 返回码检查。
+
+    command 是模板（如 "mineru parse {input} -p all -o {output}"），args 渲染。
+    forbid_args（注册表声明）在渲染后逐 token 封死——mineru 的 --remote 出口
+    就是这么被拦的（4.x 默认云端 mineru.net，L1 数据绝不允许出域）。
+    """
+
+    def render(self, args: dict[str, Any]) -> list[str]:
+        argv = shlex.split(self.entry["command"].format(**args))
+        forbidden = set(self.entry.get("forbid_args", []))
+        bad = forbidden.intersection(argv)
+        if bad:
+            raise IntegrationError(
+                f"{self.name}: forbidden args {sorted(bad)} blocked by registry"
+            )
+        return argv
+
+    async def health_check(self) -> bool:
+        binary = shlex.split(self.entry["command"])[0]
+        return shutil.which(binary) is not None
+
+    async def call(self, tool: str, args: dict[str, Any]) -> str:
+        argv = self.render(args)
+        timeout = float(self.entry.get("timeout_sec", DEFAULT_CLI_TIMEOUT_SEC))
+        proc = await asyncio.create_subprocess_exec(
+            *argv,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            out, err = await asyncio.wait_for(proc.communicate(), timeout)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            raise IntegrationError(
+                f"{self.name} timed out after {timeout:.0f}s"
+            ) from None
+        if proc.returncode != 0:
+            tail = err.decode(errors="replace")[-200:]
+            raise IntegrationError(f"{self.name} exited {proc.returncode}: {tail}")
+        return out.decode(errors="replace")
+
+
+_KINDS: dict[str, type[Integration]] = {
+    "mcp": MCPIntegration,
+    "cli": CLIIntegration,
+}
+
+
+def build_integration(entry: dict[str, Any]) -> Integration:
+    cls = _KINDS.get(entry["kind"])
+    if cls is None:
+        raise IntegrationError(f"unsupported integration kind: {entry['kind']}")
+    return cls(entry)
+
+
+# ---- Hub：注册表驱动 + invoke 四件事 + 降级 ----
+
+
+class IntegrationHub:
+    """统一接入层入口。worker 持有唯一实例，懒启动、复用进程。"""
+
+    def __init__(self, registry_path: Path) -> None:
+        self._registry_path = registry_path
+        self._integrations: dict[str, Integration] = {}
+
+    def entry(self, name: str) -> dict[str, Any]:
+        registry = yaml.safe_load(self._registry_path.read_text())
+        for entry in registry["integrations"]:
+            if entry["name"] == name:
+                if entry.get("status") != "enabled":
+                    raise IntegrationError(
+                        f"integration {name} status={entry.get('status')}"
+                    )
+                return entry
+        raise IntegrationError(f"integration {name} not in registry")
+
+    async def get(self, name: str) -> Integration:
+        if name not in self._integrations:
+            integration = build_integration(self.entry(name))
+            await integration.start()
+            self._integrations[name] = integration
+        return self._integrations[name]
+
+    async def close(self) -> None:
+        for integration in self._integrations.values():
+            await integration.close()
+        self._integrations.clear()
+
+    async def invoke(
+        self,
+        name: str,
+        tool: str,
+        args: dict[str, Any],
+        sink: Any,
+        data_level: str = "L0",
+    ) -> InvokeResult:
+        """固定四件事：数据级校验 → 调用 → 审计事件 → 成本事件。
+
+        sink 是 EventSink（worker.py），本层只依赖其 tool_call/token_usage 接口。
+        """
+        summary = f"{tool}({_summarize(args)})"
+        # 1. 数据分级校验——拒绝也记审计（§14：拒绝即记，贡献判据②）
+        entry = self.entry(name)
+        try:
+            check_data_level(entry, data_level)
+        except DataLevelViolation as e:
+            sink.tool_call(name, summary, 0, False, f"data_level denied: {e}")
+            raise
+
+        # 2-3. 调用 + 审计（含降级链）
+        tracer = trace.get_tracer("worker")
+        with tracer.start_as_current_span(f"invoke {name}") as span:
+            span.set_attribute("integration", name)
+            span.set_attribute("data_level", data_level)
+            try:
+                result = await self._call_once(name, tool, args)
+            except Exception as e:
+                fallback = entry.get("fallback")
+                if not fallback:
+                    span.set_attribute("error", True)
+                    sink.tool_call(name, summary, 0, False, str(e)[:100])
+                    raise
+                # 降级：失败记一条，备用出活再记一条（degraded: a→b）
+                sink.tool_call(
+                    name, summary, 0, False, f"degrading to {fallback}: {str(e)[:80]}"
+                )
+                fb_entry = self.entry(fallback)
+                check_data_level(fb_entry, data_level)  # fallback 同样过 §14
+                result = await self._call_once(fallback, tool, args)
+                result.degraded_from = name
+                span.set_attribute("degraded", f"{name}->{fallback}")
+                sink.tool_call(
+                    fallback,
+                    f"degraded: {name}->{fallback} {summary}",
+                    result.duration_ms,
+                    True,
+                )
+            else:
+                sink.tool_call(name, summary, result.duration_ms, True)
+
+        # 4. 成本事件：LLM 集成才有 token 用量；纯工具调用为 0，不发空事件
+        if result.usage:
+            sink.token_usage(result.integration, *result.usage)
+        return result
+
+    async def _call_once(
+        self, name: str, tool: str, args: dict[str, Any]
+    ) -> InvokeResult:
+        integration = await self.get(name)
+        t0 = time.monotonic()
+        text = await integration.call(tool, args)
+        return InvokeResult(text, name, int((time.monotonic() - t0) * 1000))

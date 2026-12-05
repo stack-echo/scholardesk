@@ -23,6 +23,7 @@ integrations:
     status: enabled      # W1 试用通过（真实在审论文本地解析），笔记 docs/competitive/trial-mineru.md
     scene: parse
     data_level_max: L1   # 本地引擎；--remote 出口必须被接入层封死（4.x 默认云端 mineru.net！）
+    forbid_args: ["--remote"]   # 接入层渲染命令后逐 token 拦截（integrations.py CLIIntegration）
     fallback: docling
     version_locked: "4.x"
     command: "mineru parse {input} -p all -o {output}"

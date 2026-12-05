@@ -27,11 +27,15 @@ from typing import Any
 import grpc
 import jwt
 import redis.asyncio as aioredis
-import yaml
 from opentelemetry import trace
 from rw.v1 import event_pb2, event_pb2_grpc, task_pb2
 
-from mcp_client import MCPClient
+# 统一接入层（§10.3）：注册表/数据级校验/调用/审计/成本都在 integrations.py
+from integrations import (  # noqa: F401  (check_data_level/DataLevelViolation 供测试复用)
+    DataLevelViolation,
+    IntegrationHub,
+    check_data_level,
+)
 from telemetry import init_tracer, is_valid_trace_id, new_trace_id, remote_parent_ctx
 
 logger = logging.getLogger("worker")
@@ -46,32 +50,6 @@ REGISTRY_PATH = Path(__file__).resolve().parent.parent / "integrations.yaml"
 ARXIV_MCP_STORAGE = Path(
     os.environ.get("ARXIV_MCP_STORAGE", Path.home() / ".arxiv-mcp-server" / "papers")
 )
-
-DATA_LEVEL_ORDER = {"L0": 0, "L1": 1, "L2": 2}  # 设计文档 §14
-
-
-class DataLevelViolation(Exception):
-    """任务数据级超过集成允许的 data_level_max——拒绝，判据②流量。"""
-
-
-def check_data_level(entry: dict[str, Any], required: str) -> None:
-    """统一接入层的第一道钩子（§10.3 invoke 四件事之一）。"""
-    allowed = entry.get("data_level_max", "L1")  # 未定级默认按 L1（§14）
-    if DATA_LEVEL_ORDER[required] > DATA_LEVEL_ORDER[allowed]:
-        raise DataLevelViolation(
-            f"{entry['name']} allows {allowed}, task requires {required}"
-        )
-
-
-def load_integration(name: str) -> dict[str, Any]:
-    """从注册表读集成定义；status!=enabled 拒绝。"""
-    registry = yaml.safe_load(REGISTRY_PATH.read_text())
-    for entry in registry["integrations"]:
-        if entry["name"] == name:
-            if entry.get("status") != "enabled":
-                raise RuntimeError(f"integration {name} status={entry.get('status')}")
-            return entry
-    raise RuntimeError(f"integration {name} not in registry")
 
 
 def make_agent_token(secret: str) -> str:
@@ -133,6 +111,15 @@ class EventSink:
             ),
         )
 
+    def token_usage(self, model: str, tokens_in: int, tokens_out: int) -> None:
+        """invoke 四件事之成本事件：LLM 集成的 token 用量（驱动控制面台账结算）。"""
+        self._add(
+            "token_usage",
+            event_pb2.TokenUsageEvent(
+                model=model, input_tokens=tokens_in, output_tokens=tokens_out
+            ),
+        )
+
     async def flush(self, stub: event_pb2_grpc.EventServiceStub, token: str) -> int:
         """PushEvents 客户端流上报，返回服务端确认数。"""
         if not self.events:
@@ -184,16 +171,20 @@ def parse_search_result(text: str) -> list[dict[str, str]]:
 
 
 async def run_lit_search(
-    task: task_pb2.TaskRequest, arxiv: MCPClient, sink: EventSink
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
 ) -> str:
-    """检索 → 选中前 N → 下载 → 解析，返回 result_json。"""
+    """检索 → 选中前 N → 下载 → 解析，返回 result_json。所有工具调用过统一接入层。"""
     query = task.args["query"]
     max_results = int(task.args.get("max_results", "3"))
 
     sink.progress(f"检索 arXiv: {query}", 10)
-    text = await _call_checked(
-        arxiv, sink, "search_papers", {"query": query, "max_results": max_results}
+    res = await hub.invoke(
+        "arxiv-mcp",
+        "search_papers",
+        {"query": query, "max_results": max_results},
+        sink,
     )
+    text = res.text
 
     candidates = parse_search_result(text)
     selected = candidates[:max_results]
@@ -211,7 +202,7 @@ async def run_lit_search(
                 {"paper_id": aid},
             ),  # 解析为 md（F2 的 MinerU 是深度解析，这里先走通）
         ):
-            await _call_checked(arxiv, sink, tool, args)
+            await hub.invoke("arxiv-mcp", tool, args, sink)
         # 落盘点是 arxiv-mcp 自己的存储（下载+转 md 一体）；F2 的 MinerU 深度解析
         # 产物才进 workspace/papers/——path 必须指真实位置，不指愿望位置
         papers.append({**p, "path": str(ARXIV_MCP_STORAGE / f"{aid}.md")})
@@ -220,53 +211,12 @@ async def run_lit_search(
     return json.dumps({"papers": papers}, ensure_ascii=False)
 
 
-async def _call_checked(
-    arxiv: MCPClient, sink: EventSink, tool: str, args: dict[str, Any]
-) -> str:
-    """调工具 + 记事件 + 内容级错误检查。
-
-    MCP 工具失败有两种形态：协议层错误（MCPError）和结果级错误（isError=True，
-    arxiv-mcp 的 HTTP 403 走这条路）——后者 MCP 调用本身是"成功"的，必须查 isError。
-    """
-    tracer = trace.get_tracer("worker")
-    with tracer.start_as_current_span(f"tool {tool}") as span:
-        span.set_attribute("integration", arxiv.name)
-        t0 = time.monotonic()
-        try:
-            res = await arxiv.call_tool(tool, args)
-        except Exception as e:
-            span.set_attribute("error", True)
-            sink.tool_call(
-                arxiv.name, f"{tool}({_summarize(args)})", _ms(t0), False, str(e)[:100]
-            )
-            raise
-        text = res.content[0].text if res.content else ""
-        # mcp SDK 2.x 字段名是 is_error（1.x 时代序列化别名 isError），两个都查
-        if getattr(res, "is_error", getattr(res, "isError", False)):
-            span.set_attribute("error", True)
-            sink.tool_call(
-                arxiv.name, f"{tool}({_summarize(args)})", _ms(t0), False, text[:100]
-            )
-            raise RuntimeError(f"{tool} returned error: {text[:200]}")
-        span.set_attribute("duration_ms", _ms(t0))
-        sink.tool_call(arxiv.name, f"{tool}({_summarize(args)})", _ms(t0), True)
-        return text
-
-
-def _summarize(args: dict[str, Any]) -> str:
-    return ", ".join(str(v) for v in args.values())[:60]
-
-
-def _ms(t0: float) -> int:
-    return int((time.monotonic() - t0) * 1000)
-
-
 async def run_scene(
-    task: task_pb2.TaskRequest, mcp_clients: dict[str, MCPClient], sink: EventSink
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
 ) -> str:
     """场景路由。W2 只有 lit-workflow/search。"""
     if task.scene == "lit-workflow" and task.action == "search":
-        return await run_lit_search(task, mcp_clients["arxiv-mcp"], sink)
+        return await run_lit_search(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 
@@ -282,9 +232,8 @@ async def main() -> None:
     secret = os.environ["RW_JWT_SECRET"]
     token = make_agent_token(secret)
 
-    # 统一接入层：注册表 + 数据分级校验（arxiv 检索是 L0）
-    arxiv_entry = load_integration("arxiv-mcp")
-    check_data_level(arxiv_entry, "L0")
+    # 统一接入层（§10.3）：注册表驱动，invoke 懒启动各集成
+    hub = IntegrationHub(REGISTRY_PATH)
 
     host, _, port = redis_addr.partition(":")
     r = aioredis.Redis(host=host, port=int(port or 6379), decode_responses=False)
@@ -297,11 +246,6 @@ async def main() -> None:
     channel = grpc.aio.insecure_channel(grpc_addr)
     stub = event_pb2_grpc.EventServiceStub(channel)
 
-    arxiv = MCPClient(
-        arxiv_entry["name"], arxiv_entry["command"], arxiv_entry.get("env")
-    )
-    await arxiv.start()
-    mcp_clients = {"arxiv-mcp": arxiv}
     logger.info("worker ready: stream=%s group=%s consumer=%s", STREAM, GROUP, CONSUMER)
 
     try:
@@ -329,7 +273,7 @@ async def main() -> None:
                     ) as task_span:
                         task_span.set_attribute("task_id", task.task_id)
                         try:
-                            result = await run_scene(task, mcp_clients, sink)
+                            result = await run_scene(task, hub, sink)
                             sink.lifecycle(
                                 "DONE", f"{len(result)} bytes result", result
                             )
@@ -343,7 +287,7 @@ async def main() -> None:
                     )
                     await r.xack(STREAM, GROUP, msg_id)  # ACK 在上报之后
     finally:
-        await arxiv.close()
+        await hub.close()
         await r.aclose()
 
 
