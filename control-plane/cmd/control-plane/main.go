@@ -79,7 +79,7 @@ func serve() error {
 	deps := &gateway.Deps{Store: db, Sched: sched}
 	httpAddr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.HTTPPort)
 	slog.Info("gateway listening", "http", httpAddr, "grpc", grpcAddr)
-	return http.ListenAndServe(httpAddr, gateway.Authz(cfg.JWTSecret())(gateway.NewMuxWithDeps(deps)))
+	return http.ListenAndServe(httpAddr, gateway.Authz(cfg.JWTSecret(), db)(gateway.NewMuxWithDeps(deps)))
 }
 
 // tokenCmd：control-plane token -role=admin -sub=me

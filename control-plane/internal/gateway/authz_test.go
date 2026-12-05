@@ -9,18 +9,26 @@ import (
 	"time"
 
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
+	"github.com/stack-echo/scholardesk/control-plane/internal/store"
 )
 
 var authzTestSecret = strings.Repeat("s", 32)
 
-// protected 是测试用的受保护路由：返回 claims 证明中间件放行并注入了身份。
-func protected() http.Handler {
+// protected 是测试用的受保护路由：返回 200 证明中间件放行。
+// db 用于验证"拒绝必落审计"（判据②）。
+func protected(t *testing.T) (http.Handler, *store.DB) {
+	t.Helper()
+	db, err := store.Open(t.TempDir() + "/rw.db")
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"code":0}`))
 	})
-	return Authz(authzTestSecret)(mux)
+	return Authz(authzTestSecret, db)(mux), db
 }
 
 type errBody struct {
@@ -51,12 +59,13 @@ func TestAuthz(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			handler, db := protected(t)
 			req := httptest.NewRequest(http.MethodGet, "/api/v1/tasks/01JXXX", nil)
 			if tc.authHeader != "" {
 				req.Header.Set("Authorization", tc.authHeader)
 			}
 			rec := httptest.NewRecorder()
-			protected().ServeHTTP(rec, req)
+			handler.ServeHTTP(rec, req)
 
 			if rec.Code != tc.wantStatus {
 				t.Fatalf("want status %d, got %d", tc.wantStatus, rec.Code)
@@ -74,6 +83,13 @@ func TestAuthz(t *testing.T) {
 			if body.TraceID == "" {
 				t.Fatal("error response must carry trace_id (§7/§9)")
 			}
+			// 判据②：每次拒绝必须落一条 authz_deny 审计记录（append-only）
+			var n int
+			if err := db.Raw().QueryRow(
+				`SELECT COUNT(1) FROM audit_records WHERE type='authz_deny' AND trace_id=?`,
+				body.TraceID).Scan(&n); err != nil || n != 1 {
+				t.Fatalf("denial must be audited exactly once, n=%d err=%v", n, err)
+			}
 		})
 	}
 }
@@ -81,7 +97,7 @@ func TestAuthz(t *testing.T) {
 func TestAuthzBypassesHealthz(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
-	Authz(authzTestSecret)(NewMux()).ServeHTTP(rec, req)
+	Authz(authzTestSecret, nil)(NewMux()).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("healthz must bypass authz, got %d", rec.Code)
 	}

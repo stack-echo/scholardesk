@@ -44,6 +44,9 @@ func Open(path string) (*DB, error) {
 
 func (d *DB) Close() error { return d.db.Close() }
 
+// Raw 暴露底层 *sql.DB（测试断言与一次性查询用；业务代码不得绕过上面的方法）。
+func (d *DB) Raw() *sql.DB { return d.db }
+
 func (d *DB) migrate() error {
 	if _, err := d.db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
 		name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)`); err != nil {

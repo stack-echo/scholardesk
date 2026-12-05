@@ -9,6 +9,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
+	"github.com/stack-echo/scholardesk/control-plane/internal/store"
 )
 
 // 统一错误响应（技术设计 §7）
@@ -37,9 +38,9 @@ func TraceIDFrom(r *http.Request) string {
 }
 
 // Authz 中间件：先认证（Bearer JWT）后鉴权（角色→路由策略）。
-// 失败即 401/403 并记结构化日志（W3 #16 起同步写 audit_records——判据②的产生点）。
+// 失败即 401/403、写 audit_records（type=authz_deny，append-only）——判据②的产生点。
 // /healthz 是唯一豁免路由（技术设计 §5）。
-func Authz(secret string) func(http.Handler) http.Handler {
+func Authz(secret string, db *store.DB) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/healthz" {
@@ -55,11 +56,11 @@ func Authz(secret string) func(http.Handler) http.Handler {
 			token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			claims, err := authn.VerifyToken(secret, token)
 			if token == "" || err != nil {
-				deny(w, r, http.StatusUnauthorized, CodeUnauthenticated, "missing or invalid token", traceID, "")
+				deny(w, r, db, http.StatusUnauthorized, CodeUnauthenticated, "missing or invalid token", traceID, "anonymous")
 				return
 			}
 			if !roleAllowed(claims.Role, r) {
-				deny(w, r, http.StatusForbidden, CodeForbidden, "role not allowed on this route", traceID, claims.Role)
+				deny(w, r, db, http.StatusForbidden, CodeForbidden, "role not allowed on this route", traceID, claims.Role)
 				return
 			}
 			ctx := context.WithValue(r.Context(), ctxClaims, claims)
@@ -79,11 +80,20 @@ func roleAllowed(role string, r *http.Request) bool {
 	return false // 未列入 API 表的路径默认拒绝
 }
 
-func deny(w http.ResponseWriter, r *http.Request, status, code int, message, traceID, role string) {
-	// TODO(W3 #16)：同步写 audit_records（append-only），判据②的观测数据
+func deny(w http.ResponseWriter, r *http.Request, db *store.DB, status, code int, message, traceID, role string) {
 	slog.Warn("authz deny",
 		"trace_id", traceID, "module", "authz",
 		"path", r.URL.Path, "role", role, "code", code)
+	// 落审计（append-only）：判据②"应拦全拦"的观测数据源
+	if db != nil {
+		if err := db.InsertAudit(&store.Audit{
+			EventID: ulid.Make().String(), TraceID: traceID, Actor: role,
+			Type: "authz_deny", Target: r.Method + " " + r.URL.Path,
+			Summary: message, OK: false,
+		}); err != nil {
+			slog.Error("authz deny audit failed", "err", err)
+		}
+	}
 	writeError(w, status, code, message, traceID)
 }
 
