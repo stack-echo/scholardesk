@@ -10,6 +10,7 @@ import (
 	"github.com/oklog/ulid/v2"
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
+	"github.com/stack-echo/scholardesk/control-plane/internal/telemetry"
 )
 
 // 统一错误响应（技术设计 §7）
@@ -47,10 +48,11 @@ func Authz(secret string, db *store.DB) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			// trace_id 产生点：gateway 收到请求时生成/继承（§9）
-			traceID := r.Header.Get("X-Trace-Id")
+			// trace_id：正常路径由 Trace 中间件产生（32-hex，OTel 兼容）；
+			// 独立使用 Authz（如单测）时兜底生成
+			traceID := TraceIDFrom(r)
 			if traceID == "" {
-				traceID = ulid.Make().String()
+				traceID = telemetry.NewTraceID()
 			}
 
 			token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")

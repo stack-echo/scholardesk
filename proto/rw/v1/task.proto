@@ -30,6 +30,7 @@ message TaskRequest {
   string action = 3;              // 动作: search / parse / build ...
   map<string, string> args = 4;   // 动作参数（路径、query 等）
   int64 token_budget = 5;         // 本任务 token 预算上限（成本治理下推）
+  string trace_id = 6;            // OTel trace（32-hex），gateway 产生，贯穿全程（v1.1 增）
 }
 
 message TaskStatus {

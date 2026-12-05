@@ -20,6 +20,7 @@ import (
 	"github.com/stack-echo/scholardesk/control-plane/internal/gateway"
 	"github.com/stack-echo/scholardesk/control-plane/internal/scheduler"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
+	"github.com/stack-echo/scholardesk/control-plane/internal/telemetry"
 
 	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
 )
@@ -45,6 +46,13 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+
+	// OTel：JSONL 文件导出（初期形态，§9），trace_id 全链 32-hex
+	shutdownTrace, err := telemetry.InitJSONLProvider("control-plane", "data/traces-cp.jsonl")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = shutdownTrace(context.Background()) }()
 
 	db, err := store.Open(cfg.DB.Path)
 	if err != nil {
@@ -83,11 +91,12 @@ func serve() error {
 		}
 	}()
 
-	// HTTP gateway
+	// HTTP gateway：Trace（产生 trace_id + span）→ Authz（认证鉴权）→ 路由
 	deps := &gateway.Deps{Store: db, Sched: sched, Cost: ledger}
 	httpAddr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.HTTPPort)
 	slog.Info("gateway listening", "http", httpAddr, "grpc", grpcAddr)
-	return http.ListenAndServe(httpAddr, gateway.Authz(cfg.JWTSecret(), db)(gateway.NewMuxWithDeps(deps)))
+	return http.ListenAndServe(httpAddr,
+		gateway.Trace(gateway.Authz(cfg.JWTSecret(), db)(gateway.NewMuxWithDeps(deps))))
 }
 
 // tokenCmd：control-plane token -role=admin -sub=me

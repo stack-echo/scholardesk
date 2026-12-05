@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"strings"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -18,6 +20,7 @@ import (
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
 	"github.com/stack-echo/scholardesk/control-plane/internal/cost"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
+	"github.com/stack-echo/scholardesk/control-plane/internal/telemetry"
 
 	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
 )
@@ -33,8 +36,15 @@ func New(db *store.DB, ledger *cost.Ledger) *Server { return &Server{store: db, 
 
 // PushEvents：客户端流，agent 面批量上报事件。
 // 每个事件写一条 audit_records（append-only）；lifecycle 事件驱动任务终态与产物登记。
+// span 以首个事件的 trace_id 接续上游 trace（跨进程穿通的控制面侧锚点）。
 func (s *Server) PushEvents(stream grpc.ClientStreamingServer[rwv1.Event, rwv1.PushEventsResponse]) error {
 	var received int64
+	var span trace.Span
+	defer func() {
+		if span != nil {
+			span.End()
+		}
+	}()
 	for {
 		ev, err := stream.Recv()
 		if err == io.EOF {
@@ -42,6 +52,10 @@ func (s *Server) PushEvents(stream grpc.ClientStreamingServer[rwv1.Event, rwv1.P
 		}
 		if err != nil {
 			return err
+		}
+		if span == nil {
+			ctx := telemetry.ContextWithTrace(context.Background(), ev.TraceId)
+			_, span = otel.Tracer("eventsrv").Start(ctx, "eventsrv.PushEvents")
 		}
 		received++
 		s.handle(ev)

@@ -79,6 +79,7 @@ func (d *Deps) handleSubmitTask(w http.ResponseWriter, r *http.Request) {
 	if _, err := d.Sched.Enqueue(r.Context(), &rwv1.TaskRequest{
 		TaskId: taskID, Scene: body.Scene, Action: body.Action,
 		Args: body.Args, TokenBudget: body.TokenBudget,
+		TraceId: TraceIDFrom(r), // trace 穿通：gateway → Stream → agent（§9）
 	}); err != nil {
 		writeError(w, http.StatusInternalServerError, 50000, "enqueue failed", TraceIDFrom(r))
 		return

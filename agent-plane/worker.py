@@ -28,9 +28,11 @@ import grpc
 import jwt
 import redis.asyncio as aioredis
 import yaml
+from opentelemetry import trace
 from rw.v1 import event_pb2, event_pb2_grpc, task_pb2
 
 from mcp_client import MCPClient
+from telemetry import init_tracer, is_valid_trace_id, new_trace_id, remote_parent_ctx
 
 logger = logging.getLogger("worker")
 
@@ -226,23 +228,29 @@ async def _call_checked(
     MCP 工具失败有两种形态：协议层错误（MCPError）和结果级错误（isError=True，
     arxiv-mcp 的 HTTP 403 走这条路）——后者 MCP 调用本身是"成功"的，必须查 isError。
     """
-    t0 = time.monotonic()
-    try:
-        res = await arxiv.call_tool(tool, args)
-    except Exception as e:
-        sink.tool_call(
-            arxiv.name, f"{tool}({_summarize(args)})", _ms(t0), False, str(e)[:100]
-        )
-        raise
-    text = res.content[0].text if res.content else ""
-    # mcp SDK 2.x 字段名是 is_error（1.x 时代序列化别名 isError），两个都查
-    if getattr(res, "is_error", getattr(res, "isError", False)):
-        sink.tool_call(
-            arxiv.name, f"{tool}({_summarize(args)})", _ms(t0), False, text[:100]
-        )
-        raise RuntimeError(f"{tool} returned error: {text[:200]}")
-    sink.tool_call(arxiv.name, f"{tool}({_summarize(args)})", _ms(t0), True)
-    return text
+    tracer = trace.get_tracer("worker")
+    with tracer.start_as_current_span(f"tool {tool}") as span:
+        span.set_attribute("integration", arxiv.name)
+        t0 = time.monotonic()
+        try:
+            res = await arxiv.call_tool(tool, args)
+        except Exception as e:
+            span.set_attribute("error", True)
+            sink.tool_call(
+                arxiv.name, f"{tool}({_summarize(args)})", _ms(t0), False, str(e)[:100]
+            )
+            raise
+        text = res.content[0].text if res.content else ""
+        # mcp SDK 2.x 字段名是 is_error（1.x 时代序列化别名 isError），两个都查
+        if getattr(res, "is_error", getattr(res, "isError", False)):
+            span.set_attribute("error", True)
+            sink.tool_call(
+                arxiv.name, f"{tool}({_summarize(args)})", _ms(t0), False, text[:100]
+            )
+            raise RuntimeError(f"{tool} returned error: {text[:200]}")
+        span.set_attribute("duration_ms", _ms(t0))
+        sink.tool_call(arxiv.name, f"{tool}({_summarize(args)})", _ms(t0), True)
+        return text
 
 
 def _summarize(args: dict[str, Any]) -> str:
@@ -266,6 +274,8 @@ async def main() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
     )
+    # OTel：JSONL 导出（§9 初期形态）；span 与控制面同 trace
+    init_tracer(os.environ.get("RW_TRACE_PATH", "../data/traces-ap.jsonl"))
 
     redis_addr = os.environ.get("REDIS_ADDR", "127.0.0.1:6379")
     grpc_addr = os.environ.get("RW_GRPC_ADDR", "127.0.0.1:50051")
@@ -304,14 +314,29 @@ async def main() -> None:
                     task = task_pb2.TaskRequest.FromString(
                         base64.b64decode(fields[b"payload"])
                     )
-                    sink = EventSink(task.task_id, _event_id())
+                    # trace 穿通：优先用 gateway 产生的 trace_id（32-hex）
+                    trace_id = (
+                        task.trace_id
+                        if is_valid_trace_id(task.trace_id)
+                        else new_trace_id()
+                    )
+                    sink = EventSink(task.task_id, trace_id)
                     logger.info("task %s: %s/%s", task.task_id, task.scene, task.action)
-                    try:
-                        result = await run_scene(task, mcp_clients, sink)
-                        sink.lifecycle("DONE", f"{len(result)} bytes result", result)
-                    except Exception as e:
-                        logger.exception("task %s failed", task.task_id)
-                        sink.lifecycle("FAILED", str(e)[:200])
+                    tracer = trace.get_tracer("worker")
+                    with tracer.start_as_current_span(
+                        f"task {task.scene}/{task.action}",
+                        context=remote_parent_ctx(task.trace_id),
+                    ) as task_span:
+                        task_span.set_attribute("task_id", task.task_id)
+                        try:
+                            result = await run_scene(task, mcp_clients, sink)
+                            sink.lifecycle(
+                                "DONE", f"{len(result)} bytes result", result
+                            )
+                        except Exception as e:
+                            logger.exception("task %s failed", task.task_id)
+                            task_span.set_attribute("error", True)
+                            sink.lifecycle("FAILED", str(e)[:200])
                     received = await sink.flush(stub, token)
                     logger.info(
                         "task %s: %d events acknowledged", task.task_id, received
