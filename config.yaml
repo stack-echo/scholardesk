@@ -6,5 +6,5 @@ db:       { path: "./data/rw.db" }
 workspace: { watch_dirs: ["./workspace/papers", "./workspace/exp"] }
 auth:     { jwt_secret_env: "RW_JWT_SECRET", token_ttl: "24h" }
 cost:     { weekly_budget_tokens: 2000000, hard_deny: true }
-watchdog: { enabled: false, debounce_ms: 800, exts: [".pdf", ".md", ".json"] }  # W4 #24 F8 闭环就位后开
+watchdog: { enabled: true, debounce_ms: 800, exts: [".pdf", ".md", ".json"] }  # F8 闭环已就位（#24）
 agent:    { model: "deepseek-chat", max_task_minutes: 30 }

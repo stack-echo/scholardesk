@@ -240,16 +240,13 @@ def strip_line_numbers(text: str) -> str:
     )
 
 
-async def run_parse_pdf(
-    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
-) -> str:
-    """解析一篇 PDF → md（去行号）落 workspace/papers/，返回 result_json。
+async def _parse_pdf_to_md(
+    pdf: str, data_level: str, hub: IntegrationHub, sink: EventSink
+) -> dict[str, Any]:
+    """解析一篇 PDF → md（去行号）落 workspace/papers/，返回解析记录。
 
-    走统一接入层：§14 校验 → mineru（失败自动降级 docling，审计留痕）。
-    在审论文按 L1（§14），args.data_level 可显式声明。
+    parse/pdf 场景与 sync/file-changed 场景共用的核心段（F8 复用 F2）。
     """
-    pdf = task.args["input"]
-    data_level = task.args.get("data_level", "L1")
     stem = Path(pdf).stem
     work_dir = Path(tempfile.mkdtemp(prefix=f"parse-{stem}-"))
     # mineru 的 -o 是文件路径；docling 的 --output 是目录。统一传"文件形路径"：
@@ -285,19 +282,26 @@ async def run_parse_pdf(
     dest.write_text(text, encoding="utf-8")
     sink.progress(f"已产出 {dest.name}（{len(text)} chars）", 90)
 
-    return json.dumps(
-        {
-            "parsed": [
-                {
-                    "input": pdf,
-                    "md_path": str(dest),
-                    "engine": res.integration,
-                    "degraded_from": res.degraded_from,
-                }
-            ]
-        },
-        ensure_ascii=False,
-    )
+    return {
+        "input": pdf,
+        "md_path": str(dest),
+        "engine": res.integration,
+        "degraded_from": res.degraded_from,
+    }
+
+
+async def run_parse_pdf(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """解析一篇 PDF → md（去行号）落 workspace/papers/，返回 result_json。
+
+    走统一接入层：§14 校验 → mineru（失败自动降级 docling，审计留痕）。
+    在审论文按 L1（§14），args.data_level 可显式声明。
+    """
+    pdf = task.args["input"]
+    data_level = task.args.get("data_level", "L1")
+    record = await _parse_pdf_to_md(pdf, data_level, hub, sink)
+    return json.dumps({"parsed": [record]}, ensure_ascii=False)
 
 
 # ---- F3 场景：文献 QA ----
@@ -348,10 +352,26 @@ def _default_retriever() -> Retriever:
         if WORKSPACE_PAPERS.exists():
             for md in sorted(WORKSPACE_PAPERS.glob("*.md")):
                 _RETRIEVER.index_file(md)
+                _INDEXED_MD.add(str(md))
     return _RETRIEVER
 
 
 _RETRIEVER = None
+_INDEXED_MD: set[str] = set()  # 已入检索器的 md 路径（幂等防重，F8 增量索引用）
+
+
+def index_paper_md(path: Path) -> int:
+    """把论文 md 增量索引进默认检索器，返回新增块数（同路径幂等返回 0）。
+
+    F8 闭环的"索引"动作：watchdog 发现的新 md 从这里进 qa/ask 的检索视野，
+    同进程内立即生效——跨进程则靠 _default_retriever 启动时全量索引兜底。
+    """
+    key = str(path)
+    if key in _INDEXED_MD:
+        return 0
+    n = _default_retriever().index_file(path)
+    _INDEXED_MD.add(key)
+    return n
 
 
 async def run_qa_ask(
@@ -488,10 +508,58 @@ async def run_memory_recall(
     )
 
 
+# ---- F8 场景：自动同步闭环（issue #24） ----
+
+
+async def run_sync_file_changed(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """watchdog 检测到文件变更 → 解析 → 索引 → 审计（验收：丢文件进目录即闭环）。
+
+    - .pdf → 复用 F2 解析段（统一接入层 mineru 主/docling 备）→ md 落 papers/ → 索引
+    - .md  → 直接索引（手工放进来的解析产物）
+    - remove/rename 或文件已消失 → 如实记录；索引移除暂不支持（BM25Retriever
+      无删除操作，诚实降级，趋势追踪）
+    - 其余扩展名 → 跳过
+    审计不另写：sink 事件流（工具调用+进度+生命周期）由控制面落库，这就是审计。
+    """
+    path = Path(task.args["path"])
+    op = task.args.get("op", "write")
+    data_level = task.args.get("data_level", "L1")  # 未定级默认 L1（§14）
+
+    def out(action: str, **extra: Any) -> str:
+        return json.dumps(
+            {"path": str(path), "op": op, "action": action, **extra},
+            ensure_ascii=False,
+        )
+
+    if "remove" in op or "rename" in op:
+        sink.progress(f"{op}: {path.name}（索引移除暂不支持，已记录）", 90)
+        return out("noted")
+    if not path.exists():
+        sink.progress(f"{op}: {path.name} 已消失（去抖窗口内短命文件）", 90)
+        return out("noted", reason="file gone")
+
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        sink.progress(f"检测到 PDF 变更：{path.name}，自动解析", 10)
+        record = await _parse_pdf_to_md(str(path), data_level, hub, sink)
+        md_path = Path(record["md_path"])
+    elif suffix == ".md":
+        md_path = path
+    else:
+        sink.progress(f"跳过非论文文件：{path.name}", 90)
+        return out("skipped", reason="not a paper file")
+
+    n = index_paper_md(md_path)
+    sink.progress(f"已索引 {md_path.name}（新增 {n} 块）", 95)
+    return out("indexed", md_path=str(md_path), chunks=n)
+
+
 async def run_scene(
     task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
 ) -> str:
-    """场景路由。W3：lit-workflow/search + parse/pdf + qa/ask；W4：memory/*。"""
+    """场景路由。W3：lit-workflow/search + parse/pdf + qa/ask；W4：memory/* + sync/*。"""
     if task.scene == "lit-workflow" and task.action == "search":
         return await run_lit_search(task, hub, sink)
     if task.scene == "parse" and task.action == "pdf":
@@ -502,6 +570,8 @@ async def run_scene(
         return await run_memory_write(task, hub, sink)
     if task.scene == "memory" and task.action == "recall":
         return await run_memory_recall(task, hub, sink)
+    if task.scene == "sync" and task.action == "file-changed":
+        return await run_sync_file_changed(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 

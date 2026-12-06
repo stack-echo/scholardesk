@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"google.golang.org/grpc"
@@ -107,7 +108,13 @@ func serve() error {
 		}
 		wd, err := watchdog.New(debounce, cfg.Watchdog.Exts, func(ev watchdog.Event) {
 			taskID := ulid.Make().String()
-			args := map[string]string{"path": ev.Path, "op": ev.Op.String()}
+			// 必须入队绝对路径：控制面/worker 工作目录不同，相对路径到 worker 侧必漂移
+			absPath, err := filepath.Abs(ev.Path)
+			if err != nil {
+				slog.Error("watchdog abs path failed", "path", ev.Path, "err", err)
+				return
+			}
+			args := map[string]string{"path": absPath, "op": ev.Op.String()}
 			argsJSON, _ := json.Marshal(args)
 			if err := db.InsertTask(&store.Task{
 				TaskID: taskID, Scene: "sync", Action: "file-changed", ArgsJSON: string(argsJSON),
