@@ -138,6 +138,16 @@ func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
 			Authors string `json:"authors"`
 			Path    string `json:"path"`
 		} `json:"papers"`
+		// F4 溯源索引（issue #26）：trace/scan 的 result_json 约定为 {"entries": [...]}，
+		// 与 papers 同一"产物登记"先例——agent 面不直连 db，经事件流落地
+		Entries []struct {
+			RunID     string  `json:"run_id"`
+			FilePath  string  `json:"file_path"`
+			LineNo    int     `json:"line_no"`
+			ValueText string  `json:"value_text"`
+			ValueReal float64 `json:"value_real"`
+			Context   string  `json:"context"`
+		} `json:"entries"`
 	}
 	if err := json.Unmarshal([]byte(lc.ResultJson), &result); err != nil {
 		slog.Error("parse result_json failed", "task_id", ev.TaskId, "err", err)
@@ -149,6 +159,21 @@ func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
 			Path: p.Path, TaskID: ev.TaskId,
 		}); err != nil {
 			slog.Error("insert paper failed", "arxiv_id", p.ArxivID, "err", err)
+		}
+	}
+	if len(result.Entries) > 0 {
+		entries := make([]store.TraceEntry, 0, len(result.Entries))
+		for _, e := range result.Entries {
+			entries = append(entries, store.TraceEntry{
+				TaskID: ev.TaskId, RunID: e.RunID, FilePath: e.FilePath,
+				LineNo: e.LineNo, ValueText: e.ValueText, ValueReal: e.ValueReal,
+				Context: e.Context,
+			})
+		}
+		if err := s.store.InsertTraceEntries(entries); err != nil {
+			slog.Error("insert trace entries failed", "task_id", ev.TaskId, "err", err)
+		} else {
+			slog.Info("trace entries indexed", "task_id", ev.TaskId, "count", len(entries))
 		}
 	}
 }

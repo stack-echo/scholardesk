@@ -97,3 +97,28 @@ func TestTaskResultRoundtrip(t *testing.T) {
 		t.Fatalf("want replaced, got %q", got)
 	}
 }
+
+func TestTraceEntriesRoundtrip(t *testing.T) {
+	db := openTmp(t)
+	entries := []TraceEntry{
+		{TaskID: "t1", RunID: "r1", FilePath: "exp/train.log", LineNo: 3, ValueText: "28.4", ValueReal: 28.4, Context: "bleu: 28.4"},
+		{TaskID: "t1", RunID: "r1", FilePath: "exp/train.log", LineNo: 4, ValueText: "87.5%", ValueReal: 0.875, Context: "acc 87.5%"},
+	}
+	if err := db.InsertTraceEntries(entries); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	// 按归一化值容差查：28.4 命中，28.5 不命中
+	got, err := db.FindTraceByValue(28.4, 1e-6)
+	if err != nil || len(got) != 1 || got[0].ValueText != "28.4" || got[0].LineNo != 3 {
+		t.Fatalf("find 28.4: %+v err=%v", got, err)
+	}
+	got, _ = db.FindTraceByValue(28.5, 1e-6)
+	if len(got) != 0 {
+		t.Fatalf("28.5 should miss, got %+v", got)
+	}
+	// 百分数归一化后可查（0.875）
+	got, _ = db.FindTraceByValue(0.875, 1e-9)
+	if len(got) != 1 || got[0].ValueText != "87.5%" {
+		t.Fatalf("find 0.875: %+v", got)
+	}
+}

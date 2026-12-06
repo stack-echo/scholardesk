@@ -237,3 +237,61 @@ func (d *DB) ListPapers() ([]Paper, error) {
 	}
 	return out, rows.Err()
 }
+
+// TraceEntry 对应 trace_entries 表（F4 数字溯源，issue #26）。
+type TraceEntry struct {
+	TaskID    string
+	RunID     string
+	FilePath  string
+	LineNo    int
+	ValueText string
+	ValueReal float64
+	Context   string
+}
+
+// InsertTraceEntries 批量落溯源索引（单事务；崩溃重投由上游幂等控制）。
+func (d *DB) InsertTraceEntries(entries []TraceEntry) error {
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	stmt, err := tx.Prepare(
+		`INSERT INTO trace_entries(task_id, run_id, file_path, line_no, value_text, value_real, context, created_at)
+		 VALUES (?,?,?,?,?,?,?,?)`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	now := time.Now().Unix()
+	for _, e := range entries {
+		if _, err := stmt.Exec(e.TaskID, e.RunID, e.FilePath, e.LineNo,
+			e.ValueText, e.ValueReal, e.Context, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// FindTraceByValue 按归一化值查溯源（容差内匹配，绝对/相对双保险）。
+func (d *DB) FindTraceByValue(val float64, relTol float64) ([]TraceEntry, error) {
+	rows, err := d.db.Query(
+		`SELECT task_id, run_id, file_path, line_no, value_text, value_real, context
+		 FROM trace_entries
+		 WHERE ABS(value_real - ?) <= MAX(1e-12, ABS(?) * ?)
+		 ORDER BY id`, val, val, relTol)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []TraceEntry
+	for rows.Next() {
+		var e TraceEntry
+		if err := rows.Scan(&e.TaskID, &e.RunID, &e.FilePath, &e.LineNo,
+			&e.ValueText, &e.ValueReal, &e.Context); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

@@ -32,6 +32,8 @@ import yaml
 from opentelemetry import trace
 from rw.v1 import event_pb2, event_pb2_grpc, task_pb2
 
+import tracelib
+
 # 统一接入层（§10.3）：注册表/数据级校验/调用/审计/成本都在 integrations.py
 from integrations import (  # noqa: F401  (check_data_level/DataLevelViolation 供测试复用)
     DATA_LEVEL_ORDER,
@@ -556,6 +558,29 @@ async def run_sync_file_changed(
     return out("indexed", md_path=str(md_path), chunks=n)
 
 
+# ---- F4 场景：数字溯源扫描（issue #26，确定性，零 token） ----
+
+
+async def run_trace_scan(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """扫描目录抽取全部数字条目 → result_json（eventsrv 落成 trace_entries 索引）。
+
+    纯确定性场景：不经 hub、不调 LLM。归属判断（哪些数字是结果指标）是 #27 的事。
+    """
+    root = task.args["path"]
+    run_id = task.args.get("run_id") or None
+
+    sink.progress(f"扫描数字: {root}", 20)
+    entries = tracelib.scan_dir(root, run_id=run_id)
+    sink.progress(f"抽取 {len(entries)} 个数字条目", 90)
+
+    return json.dumps(
+        {"entries": [e.to_dict() for e in entries], "count": len(entries)},
+        ensure_ascii=False,
+    )
+
+
 async def run_scene(
     task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
 ) -> str:
@@ -572,6 +597,8 @@ async def run_scene(
         return await run_memory_recall(task, hub, sink)
     if task.scene == "sync" and task.action == "file-changed":
         return await run_sync_file_changed(task, hub, sink)
+    if task.scene == "trace" and task.action == "scan":
+        return await run_trace_scan(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 

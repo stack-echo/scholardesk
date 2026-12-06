@@ -122,3 +122,41 @@ func TestAgentOnlyInterceptorRejectsAdmin(t *testing.T) {
 		t.Fatal("admin token must be rejected by EventService")
 	}
 }
+
+func TestTraceEntriesIngestion(t *testing.T) {
+	db, dial := dialer(t)
+	conn, err := grpc.NewClient("passthrough:///bufconn",
+		grpc.WithContextDialer(dial), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	if err := db.InsertTask(&store.Task{TaskID: "t-trace", Scene: "trace", Action: "scan", ArgsJSON: "{}"}); err != nil {
+		t.Fatalf("insert task: %v", err)
+	}
+	ctx := metadata.AppendToOutgoingContext(context.Background(),
+		"authorization", "Bearer "+agentToken(t, authn.RoleAgent))
+	stream, err := rwv1.NewEventServiceClient(conn).PushEvents(ctx)
+	if err != nil {
+		t.Fatalf("push events: %v", err)
+	}
+	if err := stream.Send(&rwv1.Event{EventId: "e1", TaskId: "t-trace", TraceId: "tr1", At: 1,
+		Payload: &rwv1.Event_Lifecycle{
+			Lifecycle: &rwv1.TaskLifecycleEvent{State: "DONE", Detail: "1 entry",
+				ResultJson: `{"entries":[{"run_id":"r1","file_path":"exp/a.log","line_no":7,"value_text":"0.412","value_real":0.412,"context":"loss=0.412"}]}`}}}); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	if _, err := stream.CloseAndRecv(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+
+	// 溯源索引落库：按归一化值可查，task/行号/locator 齐
+	got, err := db.FindTraceByValue(0.412, 1e-9)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("trace entries: %+v err=%v", got, err)
+	}
+	if got[0].TaskID != "t-trace" || got[0].LineNo != 7 || got[0].RunID != "r1" {
+		t.Fatalf("wrong entry: %+v", got[0])
+	}
+}

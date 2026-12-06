@@ -1,12 +1,12 @@
 # HANDOFF —— 会话/账号交接单
 
 > 新会话第一件事：**读这一个文件**，按"接续口令"执行即可接管。
-> 本文件每次收工前更新"当前状态"一节（其余是稳定的）。最后更新：2026-12-06（W4 周日）
+> 本文件每次收工前更新"当前状态"一节（其余是稳定的）。最后更新：2026-12-06（W5 进行中）
 
 ## 当前状态（2026-12-06）
 
-- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜**补债包全清：#45 ✅ #43 ✅ #44 ✅**
-- **下一个任务**：**W5 主线 #26**（trace_entries 表 + 数字抽取确定性代码）→ #27 溯源 skill（开工前先声明载体决策）→ #28 F4 真实论文走通
+- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜**W5 进行中 1/4：#26 ✅**
+- **下一个任务**：**W5 #27 溯源 skill**（LLM 只做归属判断，检索底座 FindTraceByValue 已就位；**开工前先在 issue 里声明载体决策：Deep Agents subagent vs worker scene**）→ #28 F4 真实论文走通 → #29 F5 PaperBanana
 - **judge 状态**：✅ qwen-max 就位——端点是千问 MaaS（`https://maas.qianwenaiapi.com/compatible-mode/v1`，可用 QWEN_BASE_URL 覆盖），不是 dashscope 直连；LitQA2 重判 6/7 与顶班裁判逐题一致
 - **判据脚本纪律**：evals/criteria/ 已冻结（2026-12-06），结果不好看也不许改脚本，要改开 ADR；W6 对账（#30）直接复用
 - **evals 环境**：`evals/.venv`（evalscope + datasets），OmniDocBench 跑法见 evals/run_omnidoc_bench.py 头注释
