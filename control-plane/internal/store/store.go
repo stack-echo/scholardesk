@@ -128,6 +128,22 @@ func (d *DB) FinishTask(taskID, state, detail string) error {
 	return nil
 }
 
+// SaveTaskResult 落任务结果全文（issue #45）。INSERT OR REPLACE：崩溃重投幂等。
+func (d *DB) SaveTaskResult(taskID, resultJSON string) error {
+	_, err := d.db.Exec(
+		`INSERT OR REPLACE INTO task_results (task_id, result_json, created_at) VALUES (?,?,?)`,
+		taskID, resultJSON, time.Now().Unix())
+	return err
+}
+
+// GetTaskResult 取任务结果全文；无结果（FAILED/老任务）返回 sql.ErrNoRows。
+func (d *DB) GetTaskResult(taskID string) (string, error) {
+	var r string
+	err := d.db.QueryRow(
+		`SELECT result_json FROM task_results WHERE task_id=?`, taskID).Scan(&r)
+	return r, err
+}
+
 // MarkRunning 置 RUNNING（agent 面领取后第一个事件到达时）。
 func (d *DB) MarkRunning(taskID string) error {
 	_, err := d.db.Exec(

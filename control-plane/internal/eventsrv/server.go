@@ -120,6 +120,13 @@ func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
 		slog.Error("finish task failed", "task_id", ev.TaskId, "err", err)
 		return
 	}
+	// 结果全文持久化（issue #45，dogfooding 发现 #1）：所有场景的 DONE 结果落
+	// task_results，不再只有 lit-workflow 消费 result_json
+	if lc.ResultJson != "" && lc.State == "DONE" {
+		if err := s.store.SaveTaskResult(ev.TaskId, lc.ResultJson); err != nil {
+			slog.Error("save task result failed", "task_id", ev.TaskId, "err", err)
+		}
+	}
 	// 产物登记：lit-workflow 的 result_json 约定为 {"papers": [...]}
 	if lc.ResultJson == "" || lc.State != "DONE" {
 		return

@@ -70,3 +70,30 @@ func TestPapersIdempotent(t *testing.T) {
 		t.Fatalf("want 1 paper, got %d err=%v", len(papers), err)
 	}
 }
+
+func TestTaskResultRoundtrip(t *testing.T) {
+	db := openTmp(t)
+	task := &Task{TaskID: "01JR", Scene: "qa", Action: "ask", ArgsJSON: `{}`}
+	if err := db.InsertTask(task); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	// 无结果时查询返回 sql.ErrNoRows（gateway 据此安静省略字段）
+	if _, err := db.GetTaskResult("01JR"); err == nil {
+		t.Fatal("want error for missing result")
+	}
+	if err := db.SaveTaskResult("01JR", `{"answer":"28.4 BLEU"}`); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	got, err := db.GetTaskResult("01JR")
+	if err != nil || got != `{"answer":"28.4 BLEU"}` {
+		t.Fatalf("roundtrip: %q %v", got, err)
+	}
+	// 崩溃重投幂等：同 task_id 重存是替换不是报错
+	if err := db.SaveTaskResult("01JR", `{"answer":"v2"}`); err != nil {
+		t.Fatalf("re-save: %v", err)
+	}
+	got, _ = db.GetTaskResult("01JR")
+	if got != `{"answer":"v2"}` {
+		t.Fatalf("want replaced, got %q", got)
+	}
+}

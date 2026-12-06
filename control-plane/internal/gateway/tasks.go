@@ -88,6 +88,7 @@ func (d *Deps) handleSubmitTask(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleGetTask：查询任务状态。§5: GET /api/v1/tasks/{id}
+// DONE 任务附带 result_json 全文（issue #45：结果可查询，不再只有 200 字 detail）。
 func (d *Deps) handleGetTask(w http.ResponseWriter, r *http.Request) {
 	task, err := d.Store.GetTask(r.PathValue("id"))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -98,9 +99,16 @@ func (d *Deps) handleGetTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, 50000, "query failed", TraceIDFrom(r))
 		return
 	}
-	writeOK(w, r, map[string]any{
+	data := map[string]any{
 		"task_id": task.TaskID, "state": task.State, "detail": task.Detail,
-	})
+	}
+	if task.State == "DONE" {
+		// 无结果（老任务）不是错误，安静省略该字段
+		if result, err := d.Store.GetTaskResult(task.TaskID); err == nil {
+			data["result_json"] = json.RawMessage(result)
+		}
+	}
+	writeOK(w, r, data)
 }
 
 // writeOK 统一成功响应（§7：{code:0, data, trace_id}）。
