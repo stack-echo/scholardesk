@@ -7,7 +7,7 @@
 
 - **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜**补债包全清：#45 ✅ #43 ✅ #44 ✅**
 - **下一个任务**：**W5 主线 #26**（trace_entries 表 + 数字抽取确定性代码）→ #27 溯源 skill（开工前先声明载体决策）→ #28 F4 真实论文走通
-- **judge 状态**：deepseek-reasoner 顶班中（同源偏好风险已记录）；qwen 账号需开通 dashscope 模型访问（AccessDenied.Unpurchased），开通后删 evals/litqa2/judge.jsonl 用 qwen-max 重判
+- **judge 状态**：✅ qwen-max 就位——端点是千问 MaaS（`https://maas.qianwenaiapi.com/compatible-mode/v1`，可用 QWEN_BASE_URL 覆盖），不是 dashscope 直连；LitQA2 重判 6/7 与顶班裁判逐题一致
 - **判据脚本纪律**：evals/criteria/ 已冻结（2026-12-06），结果不好看也不许改脚本，要改开 ADR；W6 对账（#30）直接复用
 - **evals 环境**：`evals/.venv`（evalscope + datasets），OmniDocBench 跑法见 evals/run_omnidoc_bench.py 头注释
 - **worker 启动方式**（冒烟用）：`cd agent-plane && PYTHONPATH=gen:. uv run python worker.py`，且要先 `export PATH="$HOME/.local/bin:$PATH"`（mineru/docling 在那）；mineru 需 `mineru server start` 且引擎就绪（假死清 ~/.mineru/models/.locks/*.lock 重启）

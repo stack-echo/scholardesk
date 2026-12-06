@@ -34,11 +34,16 @@ DB = os.environ.get("RW_DB", "data/rw.db")
 PAPERS = Path("workspace/papers")
 CACHE = Path("evals/litqa2/judge.jsonl")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "qwen-max")
-# 裁判端点按模型家系选（异家裁判纪律：qwen 系走 dashscope，deepseek 系走 deepseek）
+# 裁判端点按模型家系选（异家裁判纪律）：
+# qwen 系走千问 MaaS 兼容端点（dashscope 直连需另开模型权限，本账号不可用）；
+# deepseek 系走 deepseek 官方端点
 JUDGE_URL = (
     "https://api.deepseek.com/chat/completions"
     if JUDGE_MODEL.startswith("deepseek")
-    else "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+    else os.environ.get(
+        "QWEN_BASE_URL", "https://maas.qianwenaiapi.com/compatible-mode/v1"
+    )
+    + "/chat/completions"
 )
 
 SECRET = os.environ.get("RW_JWT_SECRET", "")
