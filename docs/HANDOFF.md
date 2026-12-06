@@ -5,10 +5,9 @@
 
 ## 当前状态（2026-12-06）
 
-- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅ 6/6｜**W4 进行中 2/4**：#22 watchdog ✅、#23 md 分层记忆 ✅
-- **下一个任务**：**#24 F8 自动同步闭环**（验收：丢文件进工作目录 → 自动解析+索引+审计）。做完把 `control-plane/config.yaml` 里 `watchdog.enabled` 改 `true`；worker 目前会把 `sync/file-changed` 判 unknown scene——#24 就是教 worker 认识它
-- **再之后**：#25 dogfooding + tag v0.2.0（W4 收官）
-- **#23 落地形态**：`memory/write` + `memory/recall` 场景；`workspace/memory/` 下 MEMORY.md（确定性重建的索引层）+ topics/（append-only 条目层）；召回每次从磁盘现建 BM25 索引，跨会话无进程态依赖
+- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅ 6/6｜**W4 进行中 3/4**：#22 watchdog ✅、#23 md 分层记忆 ✅、#24 F8 自动同步闭环 ✅（watchdog.enabled 已开）
+- **下一个任务**：**#25 dogfooding + tag v0.2.0**（W4 收官）：真实使用平台跑科研动作，记 dogfooding 日志，然后打 v0.2.0
+- **worker 启动方式**（冒烟用）：`cd agent-plane && PYTHONPATH=gen:. uv run python worker.py`，且要先 `export PATH="$HOME/.local/bin:$PATH"`（mineru/docling 在那）；mineru 需 `mineru server start` 且引擎就绪（假死清 ~/.mineru/models/.locks/*.lock 重启）
 
 ## 接续口令（直接贴给新会话）
 
