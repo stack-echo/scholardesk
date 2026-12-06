@@ -5,8 +5,9 @@
 
 ## 当前状态（2026-12-06）
 
-- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅ 6/6｜**W4 进行中 3/4**：#22 watchdog ✅、#23 md 分层记忆 ✅、#24 F8 自动同步闭环 ✅（watchdog.enabled 已开）
-- **下一个任务**：**#25 dogfooding + tag v0.2.0**（W4 收官）：真实使用平台跑科研动作，记 dogfooding 日志，然后打 v0.2.0
+- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅ 6/6｜**W4 ✅ 4/4 全清（v0.2.0 已发布）**：#22 watchdog、#23 md 分层记忆、#24 F8 闭环、#25 dogfooding 启动
+- **下一个任务**：**W5 开工**（看方案排期表）；带着 dogfooding 发现 #1 上路：任务 result_json 不持久化，GET 任务只有 state+200 字 detail——W7 面板/结果查询必须解决
+- **dogfooding 纪律已启动**：每天用平台干真实科研动作，devlog 不间断（观测层判据数据源）
 - **worker 启动方式**（冒烟用）：`cd agent-plane && PYTHONPATH=gen:. uv run python worker.py`，且要先 `export PATH="$HOME/.local/bin:$PATH"`（mineru/docling 在那）；mineru 需 `mineru server start` 且引擎就绪（假死清 ~/.mineru/models/.locks/*.lock 重启）
 
 ## 接续口令（直接贴给新会话）
