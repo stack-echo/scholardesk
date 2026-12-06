@@ -39,6 +39,9 @@ from integrations import (  # noqa: F401  (check_data_level/DataLevelViolation �
     IntegrationHub,
     check_data_level,
 )
+from memory import recall as memory_recall
+from memory import slugify as memory_slugify
+from memory import write_entry as memory_write_entry
 from retriever import BM25Retriever, Retriever
 from telemetry import init_tracer, is_valid_trace_id, new_trace_id, remote_parent_ctx
 
@@ -57,6 +60,9 @@ ARXIV_MCP_STORAGE = Path(
 
 # F2 解析产物的落盘目录（仓库 workspace/papers/，gitignore）
 WORKSPACE_PAPERS = Path(__file__).resolve().parent.parent / "workspace" / "papers"
+
+# F4 前置：md 分层记忆的落盘目录（仓库 workspace/memory/，gitignore）
+WORKSPACE_MEMORY = Path(__file__).resolve().parent.parent / "workspace" / "memory"
 
 
 def make_agent_token(secret: str) -> str:
@@ -424,16 +430,78 @@ async def run_qa_ask(
     )
 
 
+# ---- 记忆场景：md 分层读写（issue #23） ----
+
+
+async def run_memory_write(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """追加一条记忆：topics/<topic>.md 追加条目 + 确定性重建 MEMORY.md 索引。
+
+    纯确定性场景，不过 LLM、不经 hub.invoke——没有外部调用就没有数据级出口，
+    §14 门禁对它天然无事可管（记忆内容本身的读写权限是 authz 的事，W5+）。
+    """
+    topic = task.args["topic"]
+    content = task.args["content"]
+    title = task.args.get("title", "")
+
+    path = memory_write_entry(topic, content, title, memory_dir=WORKSPACE_MEMORY)
+    entry_count = len(
+        re.findall(r"^## ", path.read_text(encoding="utf-8"), re.MULTILINE)
+    )
+    sink.progress(f"记忆已写入 {path.name}（第 {entry_count} 条）", 90)
+
+    return json.dumps(
+        {
+            "topic": topic,
+            "slug": memory_slugify(topic),
+            "path": str(path),
+            "entries": entry_count,
+        },
+        ensure_ascii=False,
+    )
+
+
+async def run_memory_recall(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """按 query 召回记忆条目。索引每次从磁盘现建——跨会话召回无进程态依赖。"""
+    query = task.args["query"]
+    k = int(task.args.get("k", "5"))
+
+    hits = memory_recall(query, k=k, memory_dir=WORKSPACE_MEMORY)
+    sink.progress(f"召回到 {len(hits)} 条记忆", 90)
+
+    return json.dumps(
+        {
+            "query": query,
+            "hits": [
+                {
+                    "topic": h.chunk.paper,
+                    "score": round(h.score, 2),
+                    "text": h.chunk.text,
+                }
+                for h in hits
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+
 async def run_scene(
     task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
 ) -> str:
-    """场景路由。W3：lit-workflow/search + parse/pdf + qa/ask。"""
+    """场景路由。W3：lit-workflow/search + parse/pdf + qa/ask；W4：memory/*。"""
     if task.scene == "lit-workflow" and task.action == "search":
         return await run_lit_search(task, hub, sink)
     if task.scene == "parse" and task.action == "pdf":
         return await run_parse_pdf(task, hub, sink)
     if task.scene == "qa" and task.action == "ask":
         return await run_qa_ask(task, hub, sink)
+    if task.scene == "memory" and task.action == "write":
+        return await run_memory_write(task, hub, sink)
+    if task.scene == "memory" and task.action == "recall":
+        return await run_memory_recall(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 
