@@ -122,3 +122,36 @@ func TestTraceEntriesRoundtrip(t *testing.T) {
 		t.Fatalf("find 0.875: %+v", got)
 	}
 }
+
+func TestFindDerivedTraces(t *testing.T) {
+	db := openTmp(t)
+	entries := []TraceEntry{
+		{TaskID: "t1", RunID: "r1", FilePath: "a.log", LineNo: 1, ValueText: "0.412", ValueReal: 0.412},
+		{TaskID: "t1", RunID: "r1", FilePath: "a.log", LineNo: 2, ValueText: "0.281", ValueReal: 0.281},
+		{TaskID: "t1", RunID: "r2", FilePath: "b.log", LineNo: 1, ValueText: "0.100", ValueReal: 0.100},
+	}
+	if err := db.InsertTraceEntries(entries); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+
+	// 和：0.412 + 0.281 = 0.693（同 run）
+	got, err := db.FindDerivedTraces(0.693, 1e-6)
+	if err != nil || len(got) != 1 || got[0].Method != "derived-sum" {
+		t.Fatalf("sum: %+v err=%v", got, err)
+	}
+	// 差：0.412 - 0.281 = 0.131
+	got, _ = db.FindDerivedTraces(0.131, 1e-6)
+	if len(got) != 1 || got[0].Method != "derived-diff" {
+		t.Fatalf("diff: %+v", got)
+	}
+	// 跨 run 不派生：0.412 + 0.100 = 0.512 不应命中（run 不同）
+	got, _ = db.FindDerivedTraces(0.512, 1e-6)
+	if len(got) != 0 {
+		t.Fatalf("cross-run derived should miss, got %+v", got)
+	}
+	// 无命中
+	got, _ = db.FindDerivedTraces(9.99, 1e-6)
+	if len(got) != 0 {
+		t.Fatalf("9.99 should miss, got %+v", got)
+	}
+}

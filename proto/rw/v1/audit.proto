@@ -14,6 +14,9 @@ service AuditService {
 message TraceQuery {
   string artifact = 1;            // 产物标识，如 "table2.tex"
   string locator = 2;             // 产物内定位，如 "row3,col2"
+  optional double value = 3;      // 值查模式：归一化数值（presence 区分 0 值与未设置）
+  double rel_tol = 4;             // 相对容差；0 则服务端默认 1e-6
+  bool derived = 5;               // true 时查派生匹配（同 run 内两数之和/差），与值查互斥
 }
 
 message TraceResult {
@@ -21,4 +24,21 @@ message TraceResult {
   int64 line = 2;                 // 来源行号
   string run_id = 3;              // 产生该数据的运行（回放锚点）
   double confidence = 4;          // 0-1，索引匹配置信度
+  repeated TraceMatch matches = 5; // 值查/派生模式：全部命中（#27）
+}
+
+// 一次溯源命中：method 区分直接值查与派生匹配；派生命中含两个来源。
+message TraceMatch {
+  string method = 1;              // "value" | "derived-sum" | "derived-diff"
+  repeated TraceCandidate sources = 2;
+}
+
+message TraceCandidate {
+  string task_id = 1;
+  string run_id = 2;
+  string source_file = 3;
+  int64 line = 4;
+  string value_text = 5;          // 原文形态（如 "87.5%"）
+  double value_real = 6;          // 归一化值（如 0.875）
+  string context = 7;             // 所在行上下文（≤200 字符）
 }

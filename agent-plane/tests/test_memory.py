@@ -157,9 +157,13 @@ def test_scene_routing(mem_dir):
             make_task("write", {"topic": "路由", "content": "场景路由可达性验证。"}),
             None,
             sink,
+            None,
+            "",
         )
         result = json.loads(
-            await worker.run_scene(make_task("recall", {"query": "可达性"}), None, sink)
+            await worker.run_scene(
+                make_task("recall", {"query": "可达性"}), None, sink, None, ""
+            )
         )
         assert result["hits"] and "可达性" in result["hits"][0]["text"]
 

@@ -30,7 +30,7 @@ import jwt
 import redis.asyncio as aioredis
 import yaml
 from opentelemetry import trace
-from rw.v1 import event_pb2, event_pb2_grpc, task_pb2
+from rw.v1 import audit_pb2, audit_pb2_grpc, event_pb2, event_pb2_grpc, task_pb2
 
 import tracelib
 
@@ -581,10 +581,167 @@ async def run_trace_scan(
     )
 
 
-async def run_scene(
-    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+# ---- F4 场景：溯源归属（issue #27，ADR-006：worker scene，LLM 只做归属判断） ----
+
+TRACE_JUDGE_SYSTEM = """你是溯源归属裁判。给定一个目标数字和若干候选来源（实验日志行的定位与上下文），判断哪个候选最可能是该数字的真实出处。
+只输出 JSON：{"index": <0 起候选编号>, "confidence": <0-1>, "reason": "<≤50 字>"}。
+若所有候选语义上都不可能是出处，输出 {"index": -1, "confidence": 0, "reason": "..."}。
+只依据候选的上下文判断，不要编造候选中不存在的信息。"""
+
+MAX_ATTRIBUTE_NUMBERS = 200  # 单草稿归属判断的数字上限（结果表的数字量级）
+
+
+def _match_to_dict(m: audit_pb2.TraceMatch) -> dict:
+    return {
+        "method": m.method,
+        "sources": [
+            {
+                "task_id": s.task_id,
+                "run_id": s.run_id,
+                "file_path": s.source_file,
+                "line_no": s.line,
+                "value_text": s.value_text,
+                "value_real": s.value_real,
+                "context": s.context,
+            }
+            for s in m.sources
+        ],
+    }
+
+
+def _parse_verdict(text: str) -> dict | None:
+    """从 LLM 输出抠出第一个 JSON 对象并校验形态；失败返回 None（宁 ambiguous 勿假）。"""
+    m = re.search(r"\{[^{}]*\}", text, re.DOTALL)
+    if not m:
+        return None
+    try:
+        v = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(v, dict) or "index" not in v:
+        return None
+    try:
+        v["index"] = int(v["index"])
+    except (TypeError, ValueError):
+        return None
+    return v
+
+
+def _verdict_key(value_real: float, matches: list[dict]) -> tuple:
+    """判断缓存键：值 + 候选来源指纹（同任务内复用，ADR-006 结果可缓存）。"""
+    fp = tuple(
+        (s["run_id"], s["file_path"], s["line_no"])
+        for m in matches
+        for s in m["sources"]
+    )
+    return (round(value_real, 12), fp)
+
+
+async def run_trace_attribute(
+    task: task_pb2.TaskRequest,
+    hub: IntegrationHub,
+    sink: EventSink,
+    audit: audit_pb2_grpc.AuditServiceStub,
+    token: str,
 ) -> str:
-    """场景路由。W3：lit-workflow/search + parse/pdf + qa/ask；W4：memory/* + sync/*。"""
+    """溯源归属：草稿数字 → 阶梯（紧容差→放宽→派生）→ 多候选才 LLM 判断。
+
+    数据分级（ADR-006）：送 LLM 的只有数值与候选的日志上下文片段（脱敏片段），
+    不含草稿正文——故 invoke 按 L0 过接入层校验；草稿本身可以是 L1。
+    """
+    if "path" in task.args:
+        draft_path = Path(task.args["path"])
+        text = draft_path.read_text(encoding="utf-8", errors="replace")
+        name = str(draft_path)
+    else:
+        text = task.args["text"]
+        name = "<inline>"
+    entries = tracelib.extract_from_text(text, name, run_id="draft")
+    if len(entries) > MAX_ATTRIBUTE_NUMBERS:
+        sink.progress(
+            f"草稿含 {len(entries)} 个数字，只处理前 {MAX_ATTRIBUTE_NUMBERS} 个", 5
+        )
+        entries = entries[:MAX_ATTRIBUTE_NUMBERS]
+    sink.progress(f"草稿抽取 {len(entries)} 个数字，开始归属判断", 10)
+
+    md = [("authorization", f"Bearer {token}")]
+
+    async def query_fn(value: float, rel_tol: float, derived: bool) -> list[dict]:
+        res = await audit.QueryTrace(
+            audit_pb2.TraceQuery(value=value, rel_tol=rel_tol, derived=derived),
+            metadata=md,
+        )
+        return [_match_to_dict(m) for m in res.matches]
+
+    verdict_cache: dict[tuple, dict | None] = {}
+
+    async def judge_fn(vt: str, vr: float, matches: list[dict]) -> dict | None:
+        key = _verdict_key(vr, matches)
+        if key in verdict_cache:
+            return verdict_cache[key]
+        lines = [f'目标数字: {vr}（原文 "{vt}"）', "候选:"]
+        for i, m in enumerate(matches):
+            for s in m["sources"]:
+                lines.append(
+                    f"[{i}] method={m['method']} | {s['file_path']}:{s['line_no']}"
+                    f' | run={s["run_id"]} | "{s["value_text"]}" | {s["context"]}'
+                )
+        res = await hub.invoke(
+            "deepseek",
+            "chat",
+            {
+                "messages": [
+                    {"role": "system", "content": TRACE_JUDGE_SYSTEM},
+                    {"role": "user", "content": "\n".join(lines)},
+                ],
+                "temperature": 0,
+            },
+            sink,
+            data_level="L0",  # 只送脱敏片段（数值+日志上下文），见 docstring
+        )
+        verdict = _parse_verdict(res.text)
+        verdict_cache[key] = verdict
+        return verdict
+
+    attributions: list[tracelib.Attribution] = []
+    for i, e in enumerate(entries):
+        attributions.append(
+            await tracelib.attribute_value(
+                e.value_text, e.value_real, e.line_no, query_fn, judge_fn
+            )
+        )
+        if (i + 1) % 10 == 0:
+            sink.progress(
+                f"已判断 {i + 1}/{len(entries)}", 10 + 80 * (i + 1) // len(entries)
+            )
+
+    stats = {"attributed": 0, "ambiguous": 0, "untraceable": 0}
+    for a in attributions:
+        stats[a.status] += 1
+    sink.progress(
+        f"归属完成: 可溯源 {stats['attributed']} / 存疑 {stats['ambiguous']}"
+        f" / 无法溯源 {stats['untraceable']}（LLM 判断 {len(verdict_cache)} 次）",
+        95,
+    )
+    return json.dumps(
+        {
+            "attributions": [a.to_dict() for a in attributions],
+            "total": len(attributions),
+            **stats,
+            "llm_judgments": len(verdict_cache),
+        },
+        ensure_ascii=False,
+    )
+
+
+async def run_scene(
+    task: task_pb2.TaskRequest,
+    hub: IntegrationHub,
+    sink: EventSink,
+    audit: audit_pb2_grpc.AuditServiceStub,
+    token: str,
+) -> str:
+    """场景路由。W3：lit-workflow/search + parse/pdf + qa/ask；W4：memory/* + sync/*；W5：trace/*。"""
     if task.scene == "lit-workflow" and task.action == "search":
         return await run_lit_search(task, hub, sink)
     if task.scene == "parse" and task.action == "pdf":
@@ -599,6 +756,8 @@ async def run_scene(
         return await run_sync_file_changed(task, hub, sink)
     if task.scene == "trace" and task.action == "scan":
         return await run_trace_scan(task, hub, sink)
+    if task.scene == "trace" and task.action == "attribute":
+        return await run_trace_attribute(task, hub, sink, audit, token)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 
@@ -627,6 +786,7 @@ async def main() -> None:
 
     channel = grpc.aio.insecure_channel(grpc_addr)
     stub = event_pb2_grpc.EventServiceStub(channel)
+    audit_stub = audit_pb2_grpc.AuditServiceStub(channel)  # #27 溯源只读查询通道
 
     logger.info("worker ready: stream=%s group=%s consumer=%s", STREAM, GROUP, CONSUMER)
 
@@ -655,7 +815,7 @@ async def main() -> None:
                     ) as task_span:
                         task_span.set_attribute("task_id", task.task_id)
                         try:
-                            result = await run_scene(task, hub, sink)
+                            result = await run_scene(task, hub, sink, audit_stub, token)
                             sink.lifecycle(
                                 "DONE", f"{len(result)} bytes result", result
                             )

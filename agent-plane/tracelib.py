@@ -104,3 +104,96 @@ def scan_dir(root: str | Path, run_id: str | None = None) -> list[NumEntry]:
         if len(out) >= MAX_ENTRIES_PER_SCAN:
             return out[:MAX_ENTRIES_PER_SCAN]
     return out
+
+
+# ---- #27 归属判断阶梯（ADR-006：LLM 只在多候选时出现） ----
+
+TOL_TIGHT = 1e-6  # 阶梯第一级：精确值查
+TOL_LOOSE = 1e-4  # 阶梯第二级：放宽容差 / 派生匹配
+
+
+@dataclass
+class Attribution:
+    """一个草稿数字的溯源结论。"""
+
+    value_text: str
+    value_real: float
+    draft_line: int
+    status: str  # attributed | ambiguous | untraceable
+    method: (
+        str  # tight | tight-llm | widened | widened-llm | derived | derived-llm | none
+    )
+    sources: list[dict]  # 命中的候选（attributed=唯一来源；ambiguous=全部候选保留）
+    confidence: float
+    reason: str
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+async def attribute_value(
+    value_text: str,
+    value_real: float,
+    draft_line: int,
+    query_fn,
+    judge_fn,
+) -> Attribution:
+    """预注册阶梯（ADR-006）：紧容差直查 → 放宽容差 → 派生匹配 → 无法溯源。
+
+    query_fn(value, rel_tol, derived) -> list[match]，match = {"method": str, "sources": [dict]}
+    judge_fn(value_text, value_real, matches) -> {"index","confidence","reason"} | None
+    唯一命中零 LLM；多候选才调 judge_fn。
+    """
+    for stage, tol, derived in (
+        ("tight", TOL_TIGHT, False),
+        ("widened", TOL_LOOSE, False),
+        ("derived", TOL_LOOSE, True),
+    ):
+        matches = await query_fn(value_real, tol, derived)
+        if not matches:
+            continue
+        if len(matches) == 1:
+            return Attribution(
+                value_text,
+                value_real,
+                draft_line,
+                "attributed",
+                stage,
+                matches[0]["sources"],
+                1.0,
+                "唯一命中（零 LLM）",
+            )
+        verdict = await judge_fn(value_text, value_real, matches)
+        idx = verdict.get("index", -1) if verdict else -1
+        if not (0 <= idx < len(matches)):
+            return Attribution(
+                value_text,
+                value_real,
+                draft_line,
+                "ambiguous",
+                stage,
+                [s for m in matches for s in m["sources"]],
+                0.0,
+                "LLM 归属判断失败或越界，候选全保留交人审",
+            )
+        m = matches[idx]
+        return Attribution(
+            value_text,
+            value_real,
+            draft_line,
+            "attributed",
+            f"{stage}-llm",
+            m["sources"],
+            float(verdict.get("confidence", 0.5)),
+            str(verdict.get("reason", ""))[:200],
+        )
+    return Attribution(
+        value_text,
+        value_real,
+        draft_line,
+        "untraceable",
+        "none",
+        [],
+        0.0,
+        "阶梯三级均无命中——该数字无法溯源，必须人工核",
+    )

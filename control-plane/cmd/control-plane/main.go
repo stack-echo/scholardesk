@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/oklog/ulid/v2"
+	"github.com/stack-echo/scholardesk/control-plane/internal/auditsrv"
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
 	"github.com/stack-echo/scholardesk/control-plane/internal/config"
 	"github.com/stack-echo/scholardesk/control-plane/internal/cost"
@@ -88,8 +89,12 @@ func serve() error {
 	if err != nil {
 		return fmt.Errorf("listen grpc: %w", err)
 	}
-	grpcSrv := grpc.NewServer(grpc.StreamInterceptor(eventsrv.AgentOnlyInterceptor(cfg.JWTSecret())))
+	grpcSrv := grpc.NewServer(
+		grpc.StreamInterceptor(eventsrv.AgentOnlyInterceptor(cfg.JWTSecret())),
+		grpc.UnaryInterceptor(auditsrv.ReadOnlyInterceptor(cfg.JWTSecret())),
+	)
 	rwv1.RegisterEventServiceServer(grpcSrv, eventsrv.New(db, ledger))
+	rwv1.RegisterAuditServiceServer(grpcSrv, auditsrv.New(db))
 	go func() {
 		if err := grpcSrv.Serve(lis); err != nil {
 			slog.Error("grpc serve failed", "err", err)

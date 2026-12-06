@@ -183,6 +183,14 @@ func (d *DB) InsertAudit(a *Audit) error {
 	return err
 }
 
+// CountAuditsByType 按类型计数（W7 面板统计与测试断言共用）。
+func (d *DB) CountAuditsByType(typ string) (int, error) {
+	var n int
+	err := d.db.QueryRow(
+		`SELECT COUNT(*) FROM audit_records WHERE type = ?`, typ).Scan(&n)
+	return n, err
+}
+
 // CostEntry 对应 cost_ledger 表（与服务商账单对账用——判据④）。
 type CostEntry struct {
 	TaskID     string
@@ -292,6 +300,45 @@ func (d *DB) FindTraceByValue(val float64, relTol float64) ([]TraceEntry, error)
 			return nil, err
 		}
 		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// DerivedMatch 派生匹配：目标值 ≈ 同一 run 内两条目之和/差（issue #27 阶梯末段）。
+type DerivedMatch struct {
+	Method string     // "derived-sum" | "derived-diff"
+	A, B   TraceEntry // 两个操作数来源（diff 语义为 A - B）
+}
+
+// FindDerivedTraces 派生匹配：同 run_id 内枚举两数之和/差命中目标值。
+// 比值匹配刻意不做：除零与浮点噪声会制造大量伪命中，解释力差。
+func (d *DB) FindDerivedTraces(val float64, relTol float64) ([]DerivedMatch, error) {
+	rows, err := d.db.Query(
+		`SELECT a.task_id, a.run_id, a.file_path, a.line_no, a.value_text, a.value_real, a.context,
+		        b.task_id, b.run_id, b.file_path, b.line_no, b.value_text, b.value_real, b.context,
+		        CASE WHEN ABS(a.value_real + b.value_real - ?) <= MAX(1e-12, ABS(?) * ?)
+		             THEN 'derived-sum' ELSE 'derived-diff' END
+		 FROM trace_entries a
+		 JOIN trace_entries b ON a.run_id = b.run_id AND a.id < b.id
+		 WHERE ABS(a.value_real + b.value_real - ?) <= MAX(1e-12, ABS(?) * ?)
+		    OR ABS(a.value_real - b.value_real - ?) <= MAX(1e-12, ABS(?) * ?)
+		 ORDER BY a.id, b.id
+		 LIMIT 100`,
+		val, val, relTol, val, val, relTol, val, val, relTol)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DerivedMatch
+	for rows.Next() {
+		var m DerivedMatch
+		if err := rows.Scan(
+			&m.A.TaskID, &m.A.RunID, &m.A.FilePath, &m.A.LineNo, &m.A.ValueText, &m.A.ValueReal, &m.A.Context,
+			&m.B.TaskID, &m.B.RunID, &m.B.FilePath, &m.B.LineNo, &m.B.ValueText, &m.B.ValueReal, &m.B.Context,
+			&m.Method); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
 	}
 	return out, rows.Err()
 }
