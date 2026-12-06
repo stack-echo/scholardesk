@@ -29,6 +29,14 @@ type Config struct {
 		WeeklyBudgetTokens int64 `yaml:"weekly_budget_tokens"`
 		HardDeny           bool  `yaml:"hard_deny"`
 	} `yaml:"cost"`
+	Workspace struct {
+		WatchDirs []string `yaml:"watch_dirs"`
+	} `yaml:"workspace"`
+	Watchdog struct {
+		Enabled    bool     `yaml:"enabled"`     // 默认关：#24 F8 闭环就位后才开
+		DebounceMs int      `yaml:"debounce_ms"` // 静默窗口，默认 800ms
+		Exts       []string `yaml:"exts"`        // 空 = 不过滤
+	} `yaml:"watchdog"`
 
 	jwtSecret string
 	tokenTTL  time.Duration

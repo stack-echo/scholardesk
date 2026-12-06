@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 
 	"google.golang.org/grpc"
 
+	"github.com/oklog/ulid/v2"
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
 	"github.com/stack-echo/scholardesk/control-plane/internal/config"
 	"github.com/stack-echo/scholardesk/control-plane/internal/cost"
@@ -20,7 +22,9 @@ import (
 	"github.com/stack-echo/scholardesk/control-plane/internal/gateway"
 	"github.com/stack-echo/scholardesk/control-plane/internal/scheduler"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
+
 	"github.com/stack-echo/scholardesk/control-plane/internal/telemetry"
+	"github.com/stack-echo/scholardesk/control-plane/internal/watchdog"
 
 	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
 )
@@ -93,6 +97,45 @@ func serve() error {
 
 	// HTTP gateway：Trace（产生 trace_id + span）→ Authz（认证鉴权）→ 路由
 	deps := &gateway.Deps{Store: db, Sched: sched, Cost: ledger}
+
+	// watchdog（判据①常驻性）：默认关，config watchdog.enabled 开启。
+	// 文件变更去抖后入队 scene=sync/file-changed（worker 侧 F8 闭环见 #24）
+	if cfg.Watchdog.Enabled && len(cfg.Workspace.WatchDirs) > 0 {
+		debounce := time.Duration(cfg.Watchdog.DebounceMs) * time.Millisecond
+		if debounce <= 0 {
+			debounce = 800 * time.Millisecond
+		}
+		wd, err := watchdog.New(debounce, cfg.Watchdog.Exts, func(ev watchdog.Event) {
+			taskID := ulid.Make().String()
+			args := map[string]string{"path": ev.Path, "op": ev.Op.String()}
+			argsJSON, _ := json.Marshal(args)
+			if err := db.InsertTask(&store.Task{
+				TaskID: taskID, Scene: "sync", Action: "file-changed", ArgsJSON: string(argsJSON),
+			}); err != nil {
+				slog.Error("watchdog insert task failed", "err", err)
+				return
+			}
+			if _, err := sched.Enqueue(ctx, &rwv1.TaskRequest{
+				TaskId: taskID, Scene: "sync", Action: "file-changed",
+				Args: args, TraceId: telemetry.NewTraceID(),
+			}); err != nil {
+				slog.Error("watchdog enqueue failed", "err", err)
+				return
+			}
+			slog.Info("watchdog enqueued", "path", ev.Path, "op", ev.Op.String())
+		})
+		if err != nil {
+			return fmt.Errorf("watchdog init: %w", err)
+		}
+		defer wd.Close()
+		go func() {
+			if err := wd.Watch(ctx, cfg.Workspace.WatchDirs...); err != nil {
+				slog.Error("watchdog watch failed", "err", err)
+			}
+		}()
+		slog.Info("watchdog watching", "dirs", cfg.Workspace.WatchDirs, "debounce", debounce)
+	}
+
 	httpAddr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.HTTPPort)
 	slog.Info("gateway listening", "http", httpAddr, "grpc", grpcAddr)
 	return http.ListenAndServe(httpAddr,
