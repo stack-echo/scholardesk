@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -307,18 +308,24 @@ func (d *DB) FindTraceByValue(val float64, relTol float64) ([]TraceEntry, error)
 
 // DerivedMatch 派生匹配：目标值 ≈ 同一 run 内两条目之和/差（issue #27 阶梯末段）。
 type DerivedMatch struct {
-	Method string     // "derived-sum" | "derived-diff"
-	A, B   TraceEntry // 两个操作数来源（diff 语义为 A - B）
+	Method string     // "derived-sum" | "derived-diff" | "derived-product" | "derived-scale" | "derived-ratio"
+	A, B   TraceEntry // 两个操作数来源（diff 语义为 A - B；scale 的 B 是合成常数）
 }
 
-// FindDerivedTraces 派生匹配：同 run_id 内枚举两数之和/差命中目标值。
-// 比值匹配刻意不做：除零与浮点噪声会制造大量伪命中，解释力差。
-// FindDerivedTraces 派生匹配：同 run_id 内找两数之和/差命中目标值。
+// 派生乘法的比例白名单（KGC-CLIP 真实事故模式：80/20 分割、417×6 退化图）。
+var derivedRatios = []float64{0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95}
+
+// FindDerivedTraces 派生匹配：同 run_id 内找乘积族派生命中目标值。
 // 实现纪律（#28 真实数据教训）：不做 SQL 自连——3.9 万条的 run 自连是 15 亿对，
-// SQLite 会算到地老天荒。改为一次拉出全部条目排序后 O(n log n) 配对：
-// 和（假设非负操作数，指标/计数域成立）：a+b≈val → 只需看 [0, val+tol] 区间；
-// 差：对每个 b 查 b+val 的容差带。比值刻意不做：除零与浮点噪声会制造大量伪命中。
-func (d *DB) FindDerivedTraces(val float64, relTol float64) ([]DerivedMatch, error) {
+// SQLite 会算到地老天荒。改为一次拉出全部条目排序后 O(n log n) 配对。
+// 模式取舍（trace-bench 证据驱动，2026-12-06）：
+//   - 只保留乘积族：乘积（双操作数在索引）/ 整数倍（常数可不在索引）/ 比例（白名单），
+//     要求被乘数是近整数 ≥2（计数类）——KGC-CLIP 真实事故全是这一族（1835=2294×0.8）
+//   - 和/差已移除：稠密 [0,1] 指标空间里 1e-4 容差的和/差必然巧合命中
+//     （编造数字 62.86% 都能配出"来源"），语义门控也救不回来，全组误报
+//
+// contextTerms 参数保留不用（proto 字段已冻结追加，留作后续语义过滤扩展点）。
+func (d *DB) FindDerivedTraces(val float64, relTol float64, _ []string) ([]DerivedMatch, error) {
 	rows, err := d.db.Query(
 		`SELECT task_id, run_id, file_path, line_no, value_text, value_real, context
 		 FROM trace_entries ORDER BY value_real`)
@@ -363,6 +370,14 @@ func (d *DB) FindDerivedTraces(val float64, relTol float64) ([]DerivedMatch, err
 	lowerBound := func(lo float64) int {
 		return sort.Search(len(uniq), func(i int) bool { return uniq[i].ValueReal >= lo })
 	}
+	// 找值 ≈ target 的同 run 条目（b 侧检索）
+	findBand := func(target, bandTol float64, runID string, exclude int, fn func(*TraceEntry, int)) {
+		for i := lowerBound(target - bandTol); i < len(uniq) && uniq[i].ValueReal <= target+bandTol; i++ {
+			if i != exclude && uniq[i].RunID == runID {
+				fn(&uniq[i], i)
+			}
+		}
+	}
 
 	var out []DerivedMatch
 	push := func(method string, a, b *TraceEntry) {
@@ -372,23 +387,33 @@ func (d *DB) FindDerivedTraces(val float64, relTol float64) ([]DerivedMatch, err
 	}
 	for ai := range uniq {
 		a := &uniq[ai]
-		// 和：b ≈ val - a；非负假设下只枚举 a <= val+tol。
-		// i > ai：和对顺序不敏感，(a,b)/(b,a) 只报一次。
-		if a.ValueReal >= -tol && a.ValueReal <= val+tol {
-			need := val - a.ValueReal
-			for i := lowerBound(need - tol); i < len(uniq) && uniq[i].ValueReal <= need+tol; i++ {
-				b := &uniq[i]
-				if i > ai && b.RunID == a.RunID && within(a.ValueReal+b.ValueReal) {
-					push("derived-sum", a, b)
+		// 乘法族：被乘数必须是近整数 ≥2（计数类），否则 0.x 指标全是巧合
+		if a.ValueReal >= 2 && math.Abs(a.ValueReal-math.Round(a.ValueReal)) <= math.Max(1e-9, a.ValueReal*relTol) {
+			k := val / a.ValueReal
+			// 整数倍：k 近似整数（常数可以在索引外——如"每实体 6 张退化图"的 6）
+			kr := math.Round(k)
+			if kr >= 2 && kr <= 10000 && within(a.ValueReal*kr) {
+				konst := &TraceEntry{
+					RunID: a.RunID, FilePath: "<constant>", ValueText: strconv.FormatFloat(kr, 'f', -1, 64),
+					ValueReal: kr, Context: "整数倍常数（未在索引中，需人工确认其出处）",
 				}
+				push("derived-scale", a, konst)
+				// 乘积：常数恰好在索引里有同 run 条目（i > ai：乘法对称，只报一次）
+				findBand(kr, math.Max(1e-12, kr*relTol), a.RunID, ai, func(b *TraceEntry, i int) {
+					if i > ai {
+						push("derived-product", a, b)
+					}
+				})
 			}
-		}
-		// 差：a - b ≈ val → b ≈ a - val
-		need := a.ValueReal - val
-		for i := lowerBound(need - tol); i < len(uniq) && uniq[i].ValueReal <= need+tol; i++ {
-			b := &uniq[i]
-			if i != ai && b.RunID == a.RunID && within(a.ValueReal-b.ValueReal) {
-				push("derived-diff", a, b)
+			// 比例：val ≈ a × r（白名单分割比），被乘数在索引
+			for _, r := range derivedRatios {
+				if within(a.ValueReal * r) {
+					rat := &TraceEntry{
+						RunID: a.RunID, FilePath: "<ratio>", ValueText: strconv.FormatFloat(r, 'f', -1, 64),
+						ValueReal: r, Context: "分割比例常数（如 80/20 划分，需人工确认协议出处）",
+					}
+					push("derived-ratio", a, rat)
+				}
 			}
 		}
 	}

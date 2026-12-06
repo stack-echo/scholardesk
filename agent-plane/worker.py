@@ -584,6 +584,8 @@ async def run_trace_scan(
 # ---- F4 场景：溯源归属（issue #27，ADR-006：worker scene，LLM 只做归属判断） ----
 
 TRACE_JUDGE_SYSTEM = """你是溯源归属裁判。给定一个目标数字和若干候选来源（实验日志行的定位与上下文），判断哪个候选最可能是该数字的真实出处。
+候选有两种形态：直接命中（日志中存在该数值）；派生匹配（标注"派生匹配"，目标值等于所示算式的结果，需判断算式是否在语义上成立——如"总数 × 分割比例 = 子集数"）。
+注意草稿数字常有舍入：整数的真值允许 ±0.5（如 459 可来自 458.8），百分数允许末位 ±0.5。判断语义合理性优先于算术绝对精确。
 只输出 JSON：{"index": <0 起候选编号>, "confidence": <0-1>, "reason": "<≤50 字>"}。
 若所有候选语义上都不可能是出处，输出 {"index": -1, "confidence": 0, "reason": "..."}。
 只依据候选的上下文判断，不要编造候选中不存在的信息。"""
@@ -666,9 +668,16 @@ async def run_trace_attribute(
 
     md = [("authorization", f"Bearer {token}")]
 
-    async def query_fn(value: float, rel_tol: float, derived: bool) -> list[dict]:
+    async def query_fn(
+        value: float, rel_tol: float, derived: bool, context_terms: list[str]
+    ) -> list[dict]:
         res = await audit.QueryTrace(
-            audit_pb2.TraceQuery(value=value, rel_tol=rel_tol, derived=derived),
+            audit_pb2.TraceQuery(
+                value=value,
+                rel_tol=rel_tol,
+                derived=derived,
+                context_terms=context_terms,
+            ),
             metadata=md,
         )
         return [_match_to_dict(m) for m in res.matches]
@@ -707,7 +716,7 @@ async def run_trace_attribute(
     for i, e in enumerate(entries):
         attributions.append(
             await tracelib.attribute_value(
-                e.value_text, e.value_real, e.line_no, query_fn, judge_fn
+                e.value_text, e.value_real, e.line_no, e.context, query_fn, judge_fn
             )
         )
         if (i + 1) % 10 == 0:

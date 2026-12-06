@@ -103,29 +103,37 @@ func TestQueryTraceValueMode(t *testing.T) {
 
 func TestQueryTraceDerived(t *testing.T) {
 	db, cli := dialer(t)
-	seed(t, db)
+	// 乘积族口径（#28 修订：和/差已移除）：417 × 6 = 2502
+	if err := db.InsertTraceEntries([]store.TraceEntry{
+		{TaskID: "t1", RunID: "run-b", FilePath: "split.json", LineNo: 1, ValueText: "417", ValueReal: 417, Context: "test identities=417"},
+		{TaskID: "t1", RunID: "run-b", FilePath: "cfg.yaml", LineNo: 2, ValueText: "6", ValueReal: 6, Context: "renders per identity: 6"},
+	}); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
 
-	// 0.693 = 0.412 + 0.281（同 run-a 内派生）
-	v := 0.693
+	v := 2502.0
 	res, err := cli.QueryTrace(tokenCtx(t, authn.RoleAgent),
 		&rwv1.TraceQuery{Value: &v, Derived: true})
 	if err != nil {
 		t.Fatalf("derived query: %v", err)
 	}
-	if len(res.Matches) != 1 || res.Matches[0].Method != "derived-sum" {
-		t.Fatalf("want 1 derived-sum match, got %+v", res.Matches)
+	var found bool
+	for _, m := range res.Matches {
+		if m.Method == "derived-product" && len(m.Sources) == 2 {
+			found = true
+		}
 	}
-	if len(res.Matches[0].Sources) != 2 {
-		t.Fatalf("derived match must carry 2 sources, got %d", len(res.Matches[0].Sources))
+	if !found {
+		t.Fatalf("want derived-product match, got %+v", res.Matches)
 	}
 
-	// 直接值查 0.693 应无命中（验证派生不是撞大运）
+	// 直接值查 2502 应无命中（派生不是撞大运）
 	res2, err := cli.QueryTrace(tokenCtx(t, authn.RoleAgent), &rwv1.TraceQuery{Value: &v})
 	if err != nil {
 		t.Fatalf("value query: %v", err)
 	}
 	if len(res2.Matches) != 0 {
-		t.Fatalf("want 0 direct matches for 0.693, got %d", len(res2.Matches))
+		t.Fatalf("want 0 direct matches for 2502, got %d", len(res2.Matches))
 	}
 }
 

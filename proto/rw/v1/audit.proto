@@ -16,7 +16,8 @@ message TraceQuery {
   string locator = 2;             // 产物内定位，如 "row3,col2"
   optional double value = 3;      // 值查模式：归一化数值（presence 区分 0 值与未设置）
   double rel_tol = 4;             // 相对容差；0 则服务端默认 1e-6
-  bool derived = 5;               // true 时查派生匹配（同 run 内两数之和/差），与值查互斥
+  bool derived = 5;               // true 时查派生匹配（同 run 内和/差/乘积/比例），与值查互斥
+  repeated string context_terms = 6; // 语义门控（#28）：草稿行关键词，派生匹配要求至少一个操作数上下文命中
 }
 
 message TraceResult {

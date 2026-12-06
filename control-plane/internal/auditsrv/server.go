@@ -48,7 +48,7 @@ func (s *Server) QueryTrace(ctx context.Context, q *rwv1.TraceQuery) (*rwv1.Trac
 
 	res := &rwv1.TraceResult{}
 	if q.Derived {
-		matches, err := s.store.FindDerivedTraces(*q.Value, tol)
+		matches, err := s.store.FindDerivedTraces(*q.Value, tol, q.ContextTerms)
 		if err != nil {
 			return nil, status.Errorf(codes.Internal, "derived query: %v", err)
 		}

@@ -136,23 +136,19 @@ func TestFindDerivedTraces(t *testing.T) {
 		t.Fatalf("insert: %v", err)
 	}
 
-	// 和：0.412 + 0.281 = 0.693（同 run）
-	got, err := db.FindDerivedTraces(0.693, 1e-6)
-	if err != nil || len(got) != 1 || got[0].Method != "derived-sum" {
-		t.Fatalf("sum: %+v err=%v", got, err)
+	// 回归钉死（trace-bench 证据）：和/差派生已移除——0.693=0.412+0.281 不得命中，
+	// 因为稠密指标空间里这类巧合全是误报
+	got, err := db.FindDerivedTraces(0.693, 1e-6, nil)
+	if err != nil {
+		t.Fatalf("derived: %v", err)
 	}
-	// 差：0.412 - 0.281 = 0.131
-	got, _ = db.FindDerivedTraces(0.131, 1e-6)
-	if len(got) != 1 || got[0].Method != "derived-diff" {
-		t.Fatalf("diff: %+v", got)
-	}
-	// 跨 run 不派生：0.412 + 0.100 = 0.512 不应命中（run 不同）
-	got, _ = db.FindDerivedTraces(0.512, 1e-6)
-	if len(got) != 0 {
-		t.Fatalf("cross-run derived should miss, got %+v", got)
+	for _, m := range got {
+		if m.Method == "derived-sum" || m.Method == "derived-diff" {
+			t.Fatalf("sum/diff must not be produced anymore: %+v", m)
+		}
 	}
 	// 无命中
-	got, _ = db.FindDerivedTraces(9.99, 1e-6)
+	got, _ = db.FindDerivedTraces(9.99, 1e-6, nil)
 	if len(got) != 0 {
 		t.Fatalf("9.99 should miss, got %+v", got)
 	}
@@ -170,16 +166,16 @@ func TestFindDerivedTracesScale(t *testing.T) {
 			ValueReal: float64(i) * 0.37,
 		})
 	}
-	// 藏一对已知的和：0.412 + 0.281 = 0.693
+	// 藏一对已知的乘积：417 × 6 = 2502（KGC-CLIP 真实模式）
 	entries = append(entries,
-		TraceEntry{TaskID: "t1", RunID: "big-run", FilePath: "a.log", LineNo: 1, ValueText: "0.412", ValueReal: 0.412},
-		TraceEntry{TaskID: "t1", RunID: "big-run", FilePath: "a.log", LineNo: 2, ValueText: "0.281", ValueReal: 0.281},
+		TraceEntry{TaskID: "t1", RunID: "big-run", FilePath: "a.log", LineNo: 1, ValueText: "417", ValueReal: 417},
+		TraceEntry{TaskID: "t1", RunID: "big-run", FilePath: "a.log", LineNo: 2, ValueText: "6", ValueReal: 6},
 	)
 	if err := db.InsertTraceEntries(entries); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	start := time.Now()
-	got, err := db.FindDerivedTraces(0.693, 1e-6)
+	got, err := db.FindDerivedTraces(2502, 1e-6, nil)
 	if err != nil {
 		t.Fatalf("derived: %v", err)
 	}
@@ -188,14 +184,78 @@ func TestFindDerivedTracesScale(t *testing.T) {
 	}
 	var found bool
 	for _, m := range got {
-		// 和为无序对：A/B 顺序按值升序，不断言方向
-		pair := []float64{m.A.ValueReal, m.B.ValueReal}
-		if m.Method == "derived-sum" &&
-			((pair[0] == 0.412 && pair[1] == 0.281) || (pair[0] == 0.281 && pair[1] == 0.412)) {
+		pair := map[float64]bool{m.A.ValueReal: true, m.B.ValueReal: true}
+		if m.Method == "derived-product" && pair[417] && pair[6] {
 			found = true
 		}
 	}
 	if !found {
 		t.Fatalf("known sum pair not found among %d matches", len(got))
+	}
+}
+
+func TestFindDerivedTracesProductAndGate(t *testing.T) {
+	db := openTmp(t)
+	entries := []TraceEntry{
+		// KGC-CLIP 真实模式：417 测试实体 × 6 张退化图 = 2,502
+		{TaskID: "t1", RunID: "r1", FilePath: "split.json", LineNo: 1, ValueText: "417", ValueReal: 417, Context: "test identities (seen)=417"},
+		{TaskID: "t1", RunID: "r1", FilePath: "config.yaml", LineNo: 3, ValueText: "6", ValueReal: 6, Context: "degraded renders per identity: 6"},
+		// 2,294 实体 × 0.8 = 1,835（80/20 分割）
+		{TaskID: "t1", RunID: "r1", FilePath: "feat.log", LineNo: 7, ValueText: "2294", ValueReal: 2294, Context: "multimodal_embeddings 实体数 2294"},
+		// 干扰项：非整数指标不应参与乘法（防巧合）
+		{TaskID: "t1", RunID: "r1", FilePath: "eval.log", LineNo: 9, ValueText: "0.835", ValueReal: 0.835, Context: "accuracy"},
+	}
+	if err := db.InsertTraceEntries(entries); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+
+	// 乘积：两操作数都在索引
+	got, err := db.FindDerivedTraces(2502, 1e-6, nil)
+	if err != nil {
+		t.Fatalf("product: %v", err)
+	}
+	var productOK bool
+	for _, m := range got {
+		if m.Method == "derived-product" {
+			pair := map[float64]bool{m.A.ValueReal: true, m.B.ValueReal: true}
+			if pair[417] && pair[6] {
+				productOK = true
+			}
+		}
+	}
+	if !productOK {
+		t.Fatalf("417×6 product not found: %+v", got)
+	}
+
+	// 比例：2294 × 0.8 ≈ 1835（容差放宽到 1e-3 覆盖舍入）
+	got, _ = db.FindDerivedTraces(1835, 1e-3, nil)
+	var ratioOK bool
+	for _, m := range got {
+		if m.Method == "derived-ratio" && m.A.ValueReal == 2294 && m.B.FilePath == "<ratio>" {
+			ratioOK = true
+		}
+	}
+	if !ratioOK {
+		t.Fatalf("2294×0.8 ratio not found: %+v", got)
+	}
+
+	// contextTerms 不再影响乘积族（门控随和/差一起移除；proto 字段保留作扩展点）
+	got, _ = db.FindDerivedTraces(2502, 1e-6, []string{"zzzzz-no-such-term"})
+	var stillThere bool
+	for _, m := range got {
+		if m.Method == "derived-product" {
+			stillThere = true
+		}
+	}
+	if !stillThere {
+		t.Fatalf("product family must ignore contextTerms, got %+v", got)
+	}
+
+	// 防巧合：0.835 这类非整指标不产生乘法族匹配
+	got, _ = db.FindDerivedTraces(1.67, 1e-6, nil) // 0.835×2 不应命中
+	for _, m := range got {
+		if m.Method == "derived-scale" || m.Method == "derived-product" {
+			t.Fatalf("non-integer operand must not multiply: %+v", m)
+		}
 	}
 }

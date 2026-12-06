@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x11rw/v1/audit.proto\x12\x05rw.v1\"\x9a\x01\n\nTraceQuery\x12\x1a\n\x08\x61rtifact\x18\x01 \x01(\tR\x08\x61rtifact\x12\x18\n\x07locator\x18\x02 \x01(\tR\x07locator\x12\x19\n\x05value\x18\x03 \x01(\x01H\x00R\x05value\x88\x01\x01\x12\x17\n\x07rel_tol\x18\x04 \x01(\x01R\x06relTol\x12\x18\n\x07\x64\x65rived\x18\x05 \x01(\x08R\x07\x64\x65rivedB\x08\n\x06_value\"\xa6\x01\n\x0bTraceResult\x12\x1f\n\x0bsource_file\x18\x01 \x01(\tR\nsourceFile\x12\x12\n\x04line\x18\x02 \x01(\x03R\x04line\x12\x15\n\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x1e\n\nconfidence\x18\x04 \x01(\x01R\nconfidence\x12+\n\x07matches\x18\x05 \x03(\x0b\x32\x11.rw.v1.TraceMatchR\x07matches\"U\n\nTraceMatch\x12\x16\n\x06method\x18\x01 \x01(\tR\x06method\x12/\n\x07sources\x18\x02 \x03(\x0b\x32\x15.rw.v1.TraceCandidateR\x07sources\"\xcd\x01\n\x0eTraceCandidate\x12\x17\n\x07task_id\x18\x01 \x01(\tR\x06taskId\x12\x15\n\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1f\n\x0bsource_file\x18\x03 \x01(\tR\nsourceFile\x12\x12\n\x04line\x18\x04 \x01(\x03R\x04line\x12\x1d\n\nvalue_text\x18\x05 \x01(\tR\tvalueText\x12\x1d\n\nvalue_real\x18\x06 \x01(\x01R\tvalueReal\x12\x18\n\x07\x63ontext\x18\x07 \x01(\tR\x07\x63ontext2C\n\x0c\x41uditService\x12\x33\n\nQueryTrace\x12\x11.rw.v1.TraceQuery\x1a\x12.rw.v1.TraceResultB@Z>github.com/stack-echo/scholardesk/control-plane/gen/rw/v1;rwv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x11rw/v1/audit.proto\x12\x05rw.v1\"\xbf\x01\n\nTraceQuery\x12\x1a\n\x08\x61rtifact\x18\x01 \x01(\tR\x08\x61rtifact\x12\x18\n\x07locator\x18\x02 \x01(\tR\x07locator\x12\x19\n\x05value\x18\x03 \x01(\x01H\x00R\x05value\x88\x01\x01\x12\x17\n\x07rel_tol\x18\x04 \x01(\x01R\x06relTol\x12\x18\n\x07\x64\x65rived\x18\x05 \x01(\x08R\x07\x64\x65rived\x12#\n\rcontext_terms\x18\x06 \x03(\tR\x0c\x63ontextTermsB\x08\n\x06_value\"\xa6\x01\n\x0bTraceResult\x12\x1f\n\x0bsource_file\x18\x01 \x01(\tR\nsourceFile\x12\x12\n\x04line\x18\x02 \x01(\x03R\x04line\x12\x15\n\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x1e\n\nconfidence\x18\x04 \x01(\x01R\nconfidence\x12+\n\x07matches\x18\x05 \x03(\x0b\x32\x11.rw.v1.TraceMatchR\x07matches\"U\n\nTraceMatch\x12\x16\n\x06method\x18\x01 \x01(\tR\x06method\x12/\n\x07sources\x18\x02 \x03(\x0b\x32\x15.rw.v1.TraceCandidateR\x07sources\"\xcd\x01\n\x0eTraceCandidate\x12\x17\n\x07task_id\x18\x01 \x01(\tR\x06taskId\x12\x15\n\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1f\n\x0bsource_file\x18\x03 \x01(\tR\nsourceFile\x12\x12\n\x04line\x18\x04 \x01(\x03R\x04line\x12\x1d\n\nvalue_text\x18\x05 \x01(\tR\tvalueText\x12\x1d\n\nvalue_real\x18\x06 \x01(\x01R\tvalueReal\x12\x18\n\x07\x63ontext\x18\x07 \x01(\tR\x07\x63ontext2C\n\x0c\x41uditService\x12\x33\n\nQueryTrace\x12\x11.rw.v1.TraceQuery\x1a\x12.rw.v1.TraceResultB@Z>github.com/stack-echo/scholardesk/control-plane/gen/rw/v1;rwv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,13 +33,13 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'Z>github.com/stack-echo/scholardesk/control-plane/gen/rw/v1;rwv1'
   _globals['_TRACEQUERY']._serialized_start=29
-  _globals['_TRACEQUERY']._serialized_end=183
-  _globals['_TRACERESULT']._serialized_start=186
-  _globals['_TRACERESULT']._serialized_end=352
-  _globals['_TRACEMATCH']._serialized_start=354
-  _globals['_TRACEMATCH']._serialized_end=439
-  _globals['_TRACECANDIDATE']._serialized_start=442
-  _globals['_TRACECANDIDATE']._serialized_end=647
-  _globals['_AUDITSERVICE']._serialized_start=649
-  _globals['_AUDITSERVICE']._serialized_end=716
+  _globals['_TRACEQUERY']._serialized_end=220
+  _globals['_TRACERESULT']._serialized_start=223
+  _globals['_TRACERESULT']._serialized_end=389
+  _globals['_TRACEMATCH']._serialized_start=391
+  _globals['_TRACEMATCH']._serialized_end=476
+  _globals['_TRACECANDIDATE']._serialized_start=479
+  _globals['_TRACECANDIDATE']._serialized_end=684
+  _globals['_AUDITSERVICE']._serialized_start=686
+  _globals['_AUDITSERVICE']._serialized_end=753
 # @@protoc_insertion_point(module_scope)
