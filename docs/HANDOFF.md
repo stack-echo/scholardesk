@@ -5,10 +5,9 @@
 
 ## 当前状态（2026-12-06）
 
-- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅ 6/6｜**W4 ✅ 4/4（v0.2.0 已发布）**｜中期校准完成，补债包：**#45 result_json 持久化 ✅**
-- **下一个任务**：**#43 冻结四判据测量脚本**（判据①watchdog 注入测试 / ②越权注入 / ④对照实验骨架；评测设计 §6 纪律——不许 W6 现写）→ 然后 #44 OmniDocBench+LitQA2 补考 → W5 主线 #26 起
-- **judge 状态**：待用户补 QWEN_API_KEY 进 .env；就位前 L2/L3 的 judge 环节挂起（不降级为同家裁判）
-- **dogfooding 纪律已启动**：每天用平台干真实科研动作，devlog 不间断（观测层判据数据源）
+- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包：**#45 ✅ #43 ✅**（四判据脚本冻结，首跑全达标：①46/46 ②20/20 ④-94.6% token）
+- **下一个任务**：**#44 OmniDocBench+LitQA2 补考**（W3 的 L3 欠债；QWEN_API_KEY 已就位，judge 解锁）→ 然后 W5 主线 #26 起
+- **判据脚本纪律**：evals/criteria/ 已冻结（2026-12-06），结果不好看也不许改脚本，要改开 ADR；W6 对账（#30）直接复用
 - **worker 启动方式**（冒烟用）：`cd agent-plane && PYTHONPATH=gen:. uv run python worker.py`，且要先 `export PATH="$HOME/.local/bin:$PATH"`（mineru/docling 在那）；mineru 需 `mineru server start` 且引擎就绪（假死清 ~/.mineru/models/.locks/*.lock 重启）
 
 ## 接续口令（直接贴给新会话）
