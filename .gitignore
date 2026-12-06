@@ -39,3 +39,7 @@ evals/output/
 
 # 解析器缓存（mineru/docling 丢在 CWD 的内容寻址 blob）
 blobs/
+evals/omnidoc/
+evals/litqa2/questions.jsonl
+evals/litqa2/answers.jsonl
+evals/litqa2/judge.jsonl
