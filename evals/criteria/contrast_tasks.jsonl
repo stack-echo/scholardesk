@@ -1,0 +1,5 @@
+{"id": "c1", "question": "Transformer 在 WMT 2014 En-De 上的 BLEU 是多少？", "paper": "1706.03762"}
+{"id": "c2", "question": "BERT 预训练用的两个任务分别是什么？", "paper": "1810.04805"}
+{"id": "c3", "question": "GPT-3 最大模型的参数量是多少？", "paper": "2005.14165"}
+{"id": "c4", "question": "ResNet 的残差连接解决的是什么退化问题？", "paper": "1512.03385"}
+{"id": "c5", "question": "LoRA 对预训练权重更新的低秩假设具体是什么？", "paper": "2106.09685"}
