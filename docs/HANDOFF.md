@@ -5,8 +5,9 @@
 
 ## 当前状态（2026-12-06）
 
-- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅ 6/6｜**W4 ✅ 4/4 全清（v0.2.0 已发布）**：#22 watchdog、#23 md 分层记忆、#24 F8 闭环、#25 dogfooding 启动
-- **下一个任务**：**W5 开工**（看方案排期表）；带着 dogfooding 发现 #1 上路：任务 result_json 不持久化，GET 任务只有 state+200 字 detail——W7 面板/结果查询必须解决
+- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅ 6/6｜**W4 ✅ 4/4（v0.2.0 已发布）**｜中期校准完成，补债包：**#45 result_json 持久化 ✅**
+- **下一个任务**：**#43 冻结四判据测量脚本**（判据①watchdog 注入测试 / ②越权注入 / ④对照实验骨架；评测设计 §6 纪律——不许 W6 现写）→ 然后 #44 OmniDocBench+LitQA2 补考 → W5 主线 #26 起
+- **judge 状态**：待用户补 QWEN_API_KEY 进 .env；就位前 L2/L3 的 judge 环节挂起（不降级为同家裁判）
 - **dogfooding 纪律已启动**：每天用平台干真实科研动作，devlog 不间断（观测层判据数据源）
 - **worker 启动方式**（冒烟用）：`cd agent-plane && PYTHONPATH=gen:. uv run python worker.py`，且要先 `export PATH="$HOME/.local/bin:$PATH"`（mineru/docling 在那）；mineru 需 `mineru server start` 且引擎就绪（假死清 ~/.mineru/models/.locks/*.lock 重启）
 
