@@ -1,8 +1,10 @@
 package store
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func openTmp(t *testing.T) *DB {
@@ -153,5 +155,47 @@ func TestFindDerivedTraces(t *testing.T) {
 	got, _ = db.FindDerivedTraces(9.99, 1e-6)
 	if len(got) != 0 {
 		t.Fatalf("9.99 should miss, got %+v", got)
+	}
+}
+
+func TestFindDerivedTracesScale(t *testing.T) {
+	// 规模护栏（#28 教训：3.9 万条 run 的 SQL 自连是 15 亿对）：
+	// 5000 条同 run 条目下派生查询应秒级完成。
+	db := openTmp(t)
+	entries := make([]TraceEntry, 0, 5000)
+	for i := 0; i < 5000; i++ {
+		entries = append(entries, TraceEntry{
+			TaskID: "t1", RunID: "big-run", FilePath: "big.log",
+			LineNo: i + 1, ValueText: fmt.Sprintf("%d.%d", i, i%97),
+			ValueReal: float64(i) * 0.37,
+		})
+	}
+	// 藏一对已知的和：0.412 + 0.281 = 0.693
+	entries = append(entries,
+		TraceEntry{TaskID: "t1", RunID: "big-run", FilePath: "a.log", LineNo: 1, ValueText: "0.412", ValueReal: 0.412},
+		TraceEntry{TaskID: "t1", RunID: "big-run", FilePath: "a.log", LineNo: 2, ValueText: "0.281", ValueReal: 0.281},
+	)
+	if err := db.InsertTraceEntries(entries); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	start := time.Now()
+	got, err := db.FindDerivedTraces(0.693, 1e-6)
+	if err != nil {
+		t.Fatalf("derived: %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("derived query too slow on 5002 entries: %v", elapsed)
+	}
+	var found bool
+	for _, m := range got {
+		// 和为无序对：A/B 顺序按值升序，不断言方向
+		pair := []float64{m.A.ValueReal, m.B.ValueReal}
+		if m.Method == "derived-sum" &&
+			((pair[0] == 0.412 && pair[1] == 0.281) || (pair[0] == 0.281 && pair[1] == 0.412)) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("known sum pair not found among %d matches", len(got))
 	}
 }

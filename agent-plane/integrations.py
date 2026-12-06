@@ -176,7 +176,13 @@ class APIIntegration(Integration):
             )
         from openai import OpenAI
 
-        return OpenAI(api_key=key, base_url=self.entry["base_url"])
+        # 显式超时与有限重试：默认 600s×2 重试会让任务假死半小时（#28 冒烟教训）
+        return OpenAI(
+            api_key=key,
+            base_url=self.entry["base_url"],
+            timeout=float(self.entry.get("timeout_sec", 120)),
+            max_retries=1,
+        )
 
     async def health_check(self) -> bool:
         return bool(os.environ.get(self.entry.get("api_key_env", "")))

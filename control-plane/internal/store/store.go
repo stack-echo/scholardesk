@@ -7,6 +7,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -312,33 +313,84 @@ type DerivedMatch struct {
 
 // FindDerivedTraces 派生匹配：同 run_id 内枚举两数之和/差命中目标值。
 // 比值匹配刻意不做：除零与浮点噪声会制造大量伪命中，解释力差。
+// FindDerivedTraces 派生匹配：同 run_id 内找两数之和/差命中目标值。
+// 实现纪律（#28 真实数据教训）：不做 SQL 自连——3.9 万条的 run 自连是 15 亿对，
+// SQLite 会算到地老天荒。改为一次拉出全部条目排序后 O(n log n) 配对：
+// 和（假设非负操作数，指标/计数域成立）：a+b≈val → 只需看 [0, val+tol] 区间；
+// 差：对每个 b 查 b+val 的容差带。比值刻意不做：除零与浮点噪声会制造大量伪命中。
 func (d *DB) FindDerivedTraces(val float64, relTol float64) ([]DerivedMatch, error) {
 	rows, err := d.db.Query(
-		`SELECT a.task_id, a.run_id, a.file_path, a.line_no, a.value_text, a.value_real, a.context,
-		        b.task_id, b.run_id, b.file_path, b.line_no, b.value_text, b.value_real, b.context,
-		        CASE WHEN ABS(a.value_real + b.value_real - ?) <= MAX(1e-12, ABS(?) * ?)
-		             THEN 'derived-sum' ELSE 'derived-diff' END
-		 FROM trace_entries a
-		 JOIN trace_entries b ON a.run_id = b.run_id AND a.id < b.id
-		 WHERE ABS(a.value_real + b.value_real - ?) <= MAX(1e-12, ABS(?) * ?)
-		    OR ABS(a.value_real - b.value_real - ?) <= MAX(1e-12, ABS(?) * ?)
-		 ORDER BY a.id, b.id
-		 LIMIT 100`,
-		val, val, relTol, val, val, relTol, val, val, relTol)
+		`SELECT task_id, run_id, file_path, line_no, value_text, value_real, context
+		 FROM trace_entries ORDER BY value_real`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []DerivedMatch
+	var all []TraceEntry
 	for rows.Next() {
-		var m DerivedMatch
-		if err := rows.Scan(
-			&m.A.TaskID, &m.A.RunID, &m.A.FilePath, &m.A.LineNo, &m.A.ValueText, &m.A.ValueReal, &m.A.Context,
-			&m.B.TaskID, &m.B.RunID, &m.B.FilePath, &m.B.LineNo, &m.B.ValueText, &m.B.ValueReal, &m.B.Context,
-			&m.Method); err != nil {
+		var e TraceEntry
+		if err := rows.Scan(&e.TaskID, &e.RunID, &e.FilePath, &e.LineNo,
+			&e.ValueText, &e.ValueReal, &e.Context); err != nil {
 			return nil, err
 		}
-		out = append(out, m)
+		all = append(all, e)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	tol := math.Max(1e-12, math.Abs(val)*relTol)
+	within := func(x float64) bool { return math.Abs(x-val) <= tol }
+
+	// 按 (run_id, value_real 四舍五入到容差粒度) 去重：同一 run 里同一数值的
+	// 几十条重复日志行不产生几十个雷同配对，只保留第一条。
+	type dedupKey struct {
+		run  string
+		buck int64
+	}
+	seen := map[dedupKey]bool{}
+	uniq := make([]TraceEntry, 0, len(all))
+	for _, e := range all {
+		k := dedupKey{e.RunID, int64(math.Round(e.ValueReal / math.Max(tol, 1e-9)))}
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		uniq = append(uniq, e)
+	}
+
+	// 容差带内检索排序切片中第一个 >= lo 的下标
+	lowerBound := func(lo float64) int {
+		return sort.Search(len(uniq), func(i int) bool { return uniq[i].ValueReal >= lo })
+	}
+
+	var out []DerivedMatch
+	push := func(method string, a, b *TraceEntry) {
+		if len(out) < 100 {
+			out = append(out, DerivedMatch{Method: method, A: *a, B: *b})
+		}
+	}
+	for ai := range uniq {
+		a := &uniq[ai]
+		// 和：b ≈ val - a；非负假设下只枚举 a <= val+tol。
+		// i > ai：和对顺序不敏感，(a,b)/(b,a) 只报一次。
+		if a.ValueReal >= -tol && a.ValueReal <= val+tol {
+			need := val - a.ValueReal
+			for i := lowerBound(need - tol); i < len(uniq) && uniq[i].ValueReal <= need+tol; i++ {
+				b := &uniq[i]
+				if i > ai && b.RunID == a.RunID && within(a.ValueReal+b.ValueReal) {
+					push("derived-sum", a, b)
+				}
+			}
+		}
+		// 差：a - b ≈ val → b ≈ a - val
+		need := a.ValueReal - val
+		for i := lowerBound(need - tol); i < len(uniq) && uniq[i].ValueReal <= need+tol; i++ {
+			b := &uniq[i]
+			if i != ai && b.RunID == a.RunID && within(a.ValueReal-b.ValueReal) {
+				push("derived-diff", a, b)
+			}
+		}
+	}
+	return out, nil
 }

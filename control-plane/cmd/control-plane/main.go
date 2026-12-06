@@ -92,6 +92,9 @@ func serve() error {
 	grpcSrv := grpc.NewServer(
 		grpc.StreamInterceptor(eventsrv.AgentOnlyInterceptor(cfg.JWTSecret())),
 		grpc.UnaryInterceptor(auditsrv.ReadOnlyInterceptor(cfg.JWTSecret())),
+		// 大结果消息（trace/scan 万级条目的 result_json 实测 12MB）——默认 4MB 不够
+		grpc.MaxRecvMsgSize(64<<20),
+		grpc.MaxSendMsgSize(64<<20),
 	)
 	rwv1.RegisterEventServiceServer(grpcSrv, eventsrv.New(db, ledger))
 	rwv1.RegisterAuditServiceServer(grpcSrv, auditsrv.New(db))

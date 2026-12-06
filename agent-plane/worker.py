@@ -784,7 +784,14 @@ async def main() -> None:
         if "BUSYGROUP" not in str(e):
             raise
 
-    channel = grpc.aio.insecure_channel(grpc_addr)
+    # 大结果消息（trace/scan 万级条目 result_json 实测 12MB）——双侧对齐 64MB
+    channel = grpc.aio.insecure_channel(
+        grpc_addr,
+        options=[
+            ("grpc.max_receive_message_length", 64 << 20),
+            ("grpc.max_send_message_length", 64 << 20),
+        ],
+    )
     stub = event_pb2_grpc.EventServiceStub(channel)
     audit_stub = audit_pb2_grpc.AuditServiceStub(channel)  # #27 溯源只读查询通道
 
