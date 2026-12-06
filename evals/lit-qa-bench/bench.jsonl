@@ -1,0 +1,20 @@
+{"id": "f01", "type": "factual", "question": "Transformer (big) 在 WMT 2014 英德翻译任务上的 BLEU 分数是多少？", "gold_answer": "28.4", "gold_source": {"paper": "1706.03762", "section": "abstract/results"}}
+{"id": "f02", "type": "factual", "question": "Transformer 模型中所有子层和 embedding 层的输出维度 d_model 是多少？", "gold_answer": "512", "gold_source": {"paper": "1706.03762", "section": "Model Architecture"}}
+{"id": "f03", "type": "factual", "question": "BERT-BASE 的参数量、层数、隐藏维度和注意力头数分别是多少？", "gold_answer": "110M 参数，L=12, H=768, A=12", "gold_source": {"paper": "1810.04805", "section": "Model Architecture"}}
+{"id": "f04", "type": "factual", "question": "BERT 的 MLM 预训练中，被选中的 token 按什么比例替换为 [MASK]、随机 token、保持不变？", "gold_answer": "15% 的 token 被选中；其中 80% 替换为 [MASK]，10% 随机，10% 不变", "gold_source": {"paper": "1810.04805", "section": "Pre-training"}}
+{"id": "f05", "type": "factual", "question": "ResNet 集成模型在 ImageNet 测试集上的 top-5 错误率是多少？获得了什么名次？", "gold_answer": "3.57%，ILSVRC 2015 分类任务第一名", "gold_source": {"paper": "1512.03385", "section": "abstract"}}
+{"id": "f06", "type": "factual", "question": "ViT 最优模型在 ImageNet 上的准确率是多少？预训练用了哪些数据集？", "gold_answer": "88.55%；ImageNet-21k 或 JFT-300M", "gold_source": {"paper": "2010.11929", "section": "introduction"}}
+{"id": "f07", "type": "factual", "question": "相比 GPT-3 175B 全量微调，LoRA 能把可训练参数量和 GPU 显存需求降低多少倍？", "gold_answer": "可训练参数减少 10,000 倍，显存降低 3 倍", "gold_source": {"paper": "2106.09685", "section": "abstract"}}
+{"id": "f08", "type": "factual", "question": "LoRA 论文中，GPT-3 175B 的适配在 rank r 取多少时就足够了？此时全秩 d 是多少？", "gold_answer": "r=1 或 2 即足够，全秩 d 高达 12,288", "gold_source": {"paper": "2106.09685", "section": "introduction"}}
+{"id": "l01", "type": "location", "question": "Transformer 论文在哪里说明了训练成本（GPU 型号与时长）？具体数字是什么？", "gold_answer": "Training 一节：8 张 P100，base 模型 12 小时（10 万步），big 模型 3.5 天（30 万步）", "gold_source": {"paper": "1706.03762", "section": "Training"}}
+{"id": "l02", "type": "location", "question": "BERT 在 GLUE 榜单上的得分写在哪里？分数是多少？", "gold_answer": "abstract 与 GLUE 结果一节：80.5", "gold_source": {"paper": "1810.04805", "section": "abstract/GLUE results"}}
+{"id": "l03", "type": "location", "question": "ResNet 论文在哪里对比了 34 层网络与 VGG-19 的计算量？各是多少 FLOPs？", "gold_answer": "Architectures 一节：34 层 3.6B FLOPs，约为 VGG-19（19.6B）的 18%", "gold_source": {"paper": "1512.03385", "section": "Architectures"}}
+{"id": "l04", "type": "location", "question": "ViT 论文在哪里描述了把图像切分为 patch 并当作 token 处理的方法？", "gold_answer": "Method/Model overview：图像切为固定大小 patch，线性嵌入后加位置编码送入标准 Transformer 编码器", "gold_source": {"paper": "2010.11929", "section": "Method"}}
+{"id": "l05", "type": "location", "question": "LoRA 的低秩分解公式 W0 + ΔW = W0 + BA 出现在论文哪个部分？各符号含义是什么？", "gold_answer": "方法一节：W0 为冻结的预训练权重，B∈R^{d×r}、A∈R^{r×k} 为可训练低秩矩阵，r≪min(d,k)", "gold_source": {"paper": "2106.09685", "section": "Method"}}
+{"id": "l06", "type": "location", "question": "ResNet 论文在哪里分析了对 CIFAR-10 上 100 层和 1000 层网络的实验？", "gold_answer": "abstract 及 CIFAR-10 实验一节", "gold_source": {"paper": "1512.03385", "section": "abstract/CIFAR-10 experiments"}}
+{"id": "n01", "type": "negative", "question": "GPT-4 的最大上下文窗口是多少 token？", "gold_answer": "REFUSE", "gold_source": null}
+{"id": "n02", "type": "negative", "question": "Transformer 论文报告的 ImageNet 分类准确率是多少？", "gold_answer": "REFUSE", "gold_source": null}
+{"id": "n03", "type": "negative", "question": "BERT 在 CIFAR-10 图像分类上的准确率是多少？", "gold_answer": "REFUSE", "gold_source": null}
+{"id": "n04", "type": "negative", "question": "ViT 在 WMT 机器翻译任务上的 BLEU 分数是多少？", "gold_answer": "REFUSE", "gold_source": null}
+{"id": "n05", "type": "negative", "question": "LoRA 在医学图像分割任务上的 Dice 系数是多少？", "gold_answer": "REFUSE", "gold_source": null}
+{"id": "n06", "type": "negative", "question": "扩散模型（diffusion model）的训练噪声调度策略在库内论文中是怎么设计的？", "gold_answer": "REFUSE", "gold_source": null}

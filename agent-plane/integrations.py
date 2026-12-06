@@ -10,6 +10,7 @@ invoke 固定四件事：数据分级校验（§14，越限拒绝并记审计）
 from __future__ import annotations
 
 import asyncio
+import os
 import shlex
 import shutil
 import time
@@ -53,6 +54,14 @@ class InvokeResult:
     usage: tuple[int, int] | None = None  # (input_tokens, output_tokens)，LLM 集成才有
 
 
+@dataclass
+class CallResult:
+    """适配器原始返回；usage 只有 LLM 类集成有。"""
+
+    text: str
+    usage: tuple[int, int] | None = None
+
+
 def _summarize(args: dict[str, Any]) -> str:
     return ", ".join(str(v) for v in args.values())[:60]
 
@@ -74,7 +83,7 @@ class Integration:
     async def health_check(self) -> bool:
         raise NotImplementedError
 
-    async def call(self, tool: str, args: dict[str, Any]) -> str:
+    async def call(self, tool: str, args: dict[str, Any]) -> CallResult:
         raise NotImplementedError
 
 
@@ -97,14 +106,14 @@ class MCPIntegration(Integration):
         except Exception:  # noqa: BLE001  探活语义就是"任何异常=不健康"
             return False
 
-    async def call(self, tool: str, args: dict[str, Any]) -> str:
+    async def call(self, tool: str, args: dict[str, Any]) -> CallResult:
         """协议层错误（MCPError）与结果级错误（isError=True）都归一成 raise。"""
         res = await self._client.call_tool(tool, args)
         text = res.content[0].text if res.content else ""
         # mcp SDK 2.x 字段名是 is_error（1.x 时代序列化别名 isError），两个都查
         if getattr(res, "is_error", getattr(res, "isError", False)):
             raise IntegrationError(f"{tool} returned error: {text[:200]}")
-        return text
+        return CallResult(text)
 
 
 class CLIIntegration(Integration):
@@ -148,12 +157,55 @@ class CLIIntegration(Integration):
         if proc.returncode != 0:
             tail = err.decode(errors="replace")[-200:]
             raise IntegrationError(f"{self.name} exited {proc.returncode}: {tail}")
-        return out.decode(errors="replace")
+        return CallResult(out.decode(errors="replace"))
+
+
+class APIIntegration(Integration):
+    """API 类：OpenAI 兼容 chat 端点（deepseek 等）。
+
+    注册表条目：base_url / model / api_key_env（密钥只走环境变量，§8）。
+    tool 固定为 "chat"，args = {"messages": [...], "max_tokens": int?}。
+    token 用量从响应里拿真的——这是 invoke 第四件事（成本事件）的数据源。
+    """
+
+    def _client(self) -> Any:
+        key = os.environ.get(self.entry.get("api_key_env", ""), "")
+        if not key:
+            raise IntegrationError(
+                f"{self.name}: env {self.entry.get('api_key_env')} not set"
+            )
+        from openai import OpenAI
+
+        return OpenAI(api_key=key, base_url=self.entry["base_url"])
+
+    async def health_check(self) -> bool:
+        return bool(os.environ.get(self.entry.get("api_key_env", "")))
+
+    async def call(self, tool: str, args: dict[str, Any]) -> CallResult:
+        if tool != "chat":
+            raise IntegrationError(f"{self.name}: unsupported tool {tool!r}")
+        client = self._client()
+
+        def _chat() -> Any:
+            return client.chat.completions.create(
+                model=self.entry["model"],
+                messages=args["messages"],
+                max_tokens=int(args.get("max_tokens", 2048)),
+                temperature=float(args.get("temperature", 0.0)),
+            )
+
+        resp = await asyncio.to_thread(_chat)
+        text = resp.choices[0].message.content or ""
+        usage = None
+        if resp.usage is not None:
+            usage = (resp.usage.prompt_tokens, resp.usage.completion_tokens)
+        return CallResult(text, usage)
 
 
 _KINDS: dict[str, type[Integration]] = {
     "mcp": MCPIntegration,
     "cli": CLIIntegration,
+    "api": APIIntegration,
 }
 
 
@@ -259,5 +311,7 @@ class IntegrationHub:
     ) -> InvokeResult:
         integration = await self.get(name)
         t0 = time.monotonic()
-        text = await integration.call(tool, args)
-        return InvokeResult(text, name, int((time.monotonic() - t0) * 1000))
+        res = await integration.call(tool, args)
+        return InvokeResult(
+            res.text, name, int((time.monotonic() - t0) * 1000), usage=res.usage
+        )

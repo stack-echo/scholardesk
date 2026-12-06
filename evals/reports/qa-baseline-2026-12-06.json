@@ -1,0 +1,1641 @@
+{
+  "summary": {
+    "date": "2026-12-06",
+    "bench": "lit-qa-bench v1 (20 条: 事实8/定位6/否定6)",
+    "model": "deepseek-chat",
+    "n": 20,
+    "refusal_accuracy": 1.0,
+    "answer_keyword_hit": 0.21428571428571427,
+    "citation_hit_rate": 0.9736842105263158,
+    "tokens": {
+      "input": 25807,
+      "output": 2797
+    }
+  },
+  "items": [
+    {
+      "id": "f01",
+      "type": "factual",
+      "question": "Transformer (big) 在 WMT 2014 英德翻译任务上的 BLEU 分数是多少？",
+      "gold_answer": "28.4",
+      "gold_source": {
+        "paper": "1706.03762",
+        "section": "abstract/results"
+      },
+      "response": {
+        "question": "Transformer (big) 在 WMT 2014 英德翻译任务上的 BLEU 分数是多少？",
+        "answer": "Transformer (big) 在 WMT 2014 英德翻译任务上的 BLEU 分数是 **28.4** [1706.03762 p.1][1706.03762 p.2]。",
+        "refused": false,
+        "citations": [
+          {
+            "paper": "1706.03762",
+            "page": 1
+          },
+          {
+            "paper": "1706.03762",
+            "page": 2
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1706.03762",
+            "page": 1
+          },
+          {
+            "paper": "1706.03762",
+            "page": 2
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 24.0
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 17.28
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 16.81
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 16.03
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 14.68
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 14.14
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 11.51
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 10.35
+          }
+        ]
+      },
+      "correct": true,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "f02",
+      "type": "factual",
+      "question": "Transformer 模型中所有子层和 embedding 层的输出维度 d_model 是多少？",
+      "gold_answer": "512",
+      "gold_source": {
+        "paper": "1706.03762",
+        "section": "Model Architecture"
+      },
+      "response": {
+        "question": "Transformer 模型中所有子层和 embedding 层的输出维度 d_model 是多少？",
+        "answer": "INSUFFICIENT_EVIDENCE\n\n证据片段中虽然多次出现 d_model（如证据1、证据7、证据8），但均未给出该 Transformer 模型中 d_model 的具体数值：证据1只给出可训练参数公式 |Θ| = L × dmodel × (lp + li) [2106.09685]；证据7仅说明嵌入向量维度为 dmodel 并描述权重共享与缩放 [1706.03762]；证据8仅定义 dmodel 为 Transformer 层输入输出维度、并给出 dffn = 4 × dmodel [2106.09685]。证据5给出的是 BLEU 分数与训练浮点运算量 [1706.03762]，证据6给出的是 ViT 各变体的 Layers/Hidden size D/MLP size/Heads/Params [2010.11929]，均非所问的 d_model 数值。因此无法从给定证据中确定 d_model 的具体取值。",
+        "refused": true,
+        "citations": [
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "1706.03762",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "1706.03762",
+            "page": null
+          },
+          {
+            "paper": "2010.11929",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "1706.03762",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "1706.03762",
+            "page": null
+          },
+          {
+            "paper": "2010.11929",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 16.39
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 14.83
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 14.11
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 13.3
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 13.0
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 12.72
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 12.38
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 11.85
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "f03",
+      "type": "factual",
+      "question": "BERT-BASE 的参数量、层数、隐藏维度和注意力头数分别是多少？",
+      "gold_answer": "110M 参数，L=12, H=768, A=12",
+      "gold_source": {
+        "paper": "1810.04805",
+        "section": "Model Architecture"
+      },
+      "response": {
+        "question": "BERT-BASE 的参数量、层数、隐藏维度和注意力头数分别是多少？",
+        "answer": "BERT-BASE 的参数量为 110M，层数 L=12，隐藏维度 H=768，注意力头数 A=12 [1810.04805 p.3]。同一论文另一处也确认 BERT_BASE 包含 110M 参数 [1810.04805 p.8]。",
+        "refused": false,
+        "citations": [
+          {
+            "paper": "1810.04805",
+            "page": 3
+          },
+          {
+            "paper": "1810.04805",
+            "page": 8
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1810.04805",
+            "page": 3
+          },
+          {
+            "paper": "1810.04805",
+            "page": 8
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 20.01
+          },
+          {
+            "paper": "1810.04805",
+            "page": 8,
+            "score": 16.46
+          },
+          {
+            "paper": "1810.04805",
+            "page": 6,
+            "score": 12.11
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 11.52
+          },
+          {
+            "paper": "1810.04805",
+            "page": 3,
+            "score": 10.83
+          },
+          {
+            "paper": "1810.04805",
+            "page": 9,
+            "score": 10.83
+          },
+          {
+            "paper": "1810.04805",
+            "page": 8,
+            "score": 10.83
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 9.9
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "f04",
+      "type": "factual",
+      "question": "BERT 的 MLM 预训练中，被选中的 token 按什么比例替换为 [MASK]、随机 token、保持不变？",
+      "gold_answer": "15% 的 token 被选中；其中 80% 替换为 [MASK]，10% 随机，10% 不变",
+      "gold_source": {
+        "paper": "1810.04805",
+        "section": "Pre-training"
+      },
+      "response": {
+        "question": "BERT 的 MLM 预训练中，被选中的 token 按什么比例替换为 [MASK]、随机 token、保持不变？",
+        "answer": "BERT 的 MLM 预训练中，训练数据生成器随机选择 15% 的 token 位置进行预测；对于被选中的第 i 个 token，按以下比例替换：(1) 80% 的概率替换为 [MASK] token；(2) 10% 的概率替换为随机 token；(3) 10% 的概率保持原 token 不变 [1810.04805 p.4]。",
+        "refused": false,
+        "citations": [
+          {
+            "paper": "MASK",
+            "page": null
+          },
+          {
+            "paper": "1810.04805",
+            "page": 4
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1810.04805",
+            "page": 4
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "1810.04805",
+            "page": 16,
+            "score": 22.85
+          },
+          {
+            "paper": "1810.04805",
+            "page": 13,
+            "score": 18.54
+          },
+          {
+            "paper": "1810.04805",
+            "page": 4,
+            "score": 16.25
+          },
+          {
+            "paper": "1810.04805",
+            "page": 12,
+            "score": 13.43
+          },
+          {
+            "paper": "1810.04805",
+            "page": 8,
+            "score": 11.89
+          },
+          {
+            "paper": "1810.04805",
+            "page": 4,
+            "score": 11.88
+          },
+          {
+            "paper": "1810.04805",
+            "page": 4,
+            "score": 11.19
+          },
+          {
+            "paper": "1810.04805",
+            "page": 1,
+            "score": 10.55
+          }
+        ]
+      },
+      "correct": true,
+      "cite_hit": 0.5
+    },
+    {
+      "id": "f05",
+      "type": "factual",
+      "question": "ResNet 集成模型在 ImageNet 测试集上的 top-5 错误率是多少？获得了什么名次？",
+      "gold_answer": "3.57%，ILSVRC 2015 分类任务第一名",
+      "gold_source": {
+        "paper": "1512.03385",
+        "section": "abstract"
+      },
+      "response": {
+        "question": "ResNet 集成模型在 ImageNet 测试集上的 top-5 错误率是多少？获得了什么名次？",
+        "answer": "ResNet 集成模型在 ImageNet 测试集上的 top-5 错误率为 **3.57%** [1512.03385 p.7][1512.03385 p.2]，并获得了 **ILSVRC 2015 分类竞赛第 1 名** [1512.03385 p.7][1512.03385 p.2]。",
+        "refused": false,
+        "citations": [
+          {
+            "paper": "1512.03385",
+            "page": 7
+          },
+          {
+            "paper": "1512.03385",
+            "page": 2
+          },
+          {
+            "paper": "1512.03385",
+            "page": 7
+          },
+          {
+            "paper": "1512.03385",
+            "page": 2
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1512.03385",
+            "page": 7
+          },
+          {
+            "paper": "1512.03385",
+            "page": 2
+          },
+          {
+            "paper": "1512.03385",
+            "page": 7
+          },
+          {
+            "paper": "1512.03385",
+            "page": 2
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "1512.03385",
+            "page": 6,
+            "score": 25.52
+          },
+          {
+            "paper": "1512.03385",
+            "page": 6,
+            "score": 22.58
+          },
+          {
+            "paper": "1512.03385",
+            "page": 12,
+            "score": 21.59
+          },
+          {
+            "paper": "1512.03385",
+            "page": 12,
+            "score": 19.29
+          },
+          {
+            "paper": "1512.03385",
+            "page": 12,
+            "score": 17.85
+          },
+          {
+            "paper": "1512.03385",
+            "page": 6,
+            "score": 17.61
+          },
+          {
+            "paper": "1512.03385",
+            "page": 7,
+            "score": 16.94
+          },
+          {
+            "paper": "1512.03385",
+            "page": 2,
+            "score": 14.34
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "f06",
+      "type": "factual",
+      "question": "ViT 最优模型在 ImageNet 上的准确率是多少？预训练用了哪些数据集？",
+      "gold_answer": "88.55%；ImageNet-21k 或 JFT-300M",
+      "gold_source": {
+        "paper": "2010.11929",
+        "section": "introduction"
+      },
+      "response": {
+        "question": "ViT 最优模型在 ImageNet 上的准确率是多少？预训练用了哪些数据集？",
+        "answer": "**ViT 最优模型在 ImageNet 上的准确率**\n\n证据中并未给出一个统一的“ViT 最优模型”的 ImageNet 准确率，不同表格对应不同设置：\n\n- 在按模型规模/分辨率分列的迁移结果表中，ViT-B/16 的 ImageNet 准确率为 **77.91**，是该表中 ViT 各变体的最高值（ViT-B/32 为 73.38，ViT-L/16 为 76.53，ViT-L/32 为 71.16）[2010.11929 p.表格页]。\n- 在另一张（7 epochs 微调）表中，ViT-L/32 的 ImageNet 准确率为 **84.37**，ViT-B/16 为 84.15，ViT-B/32 为 80.73 [2010.11929 p.表格页]。\n\n因此证据中可确认的 ImageNet 准确率数字为 77.91（ViT-B/16，表2 设置）和 84.37（ViT-L/32，7 epochs 设置），但证据未明确标注哪一个是“最优模型”，无法据此断定唯一的最优值。\n\n**预训练数据集**\n\n证据明确提到的 ViT 预训练数据集包括：**ImageNet、ImageNet-21k 和 JFT-300M**，且模型在数据集规模增大时表现更好（仅在 JFT-300M 上才充分体现大模型优势）[2010.11929 p.正文]。此外，参数表中 ViT-B/{16,32} 与 ViT-L/{16,32} 的预训练数据集标注为 **ImageNet-21k** [2010.11929 p.表格页]。\n\n综上：预训练数据集为 ImageNet、ImageNet-21k、JFT-300M [2010.11929]；ImageNet 准确率的具体数值需按具体模型/设置区分，证据中出现的值为 77.91 与 84.37 [2010.11929 p.表格页]，但证据未指明“最优模型”对应哪一个。",
+        "refused": false,
+        "citations": [
+          {
+            "paper": "2010.11929",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "2010.11929",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 16.97
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 16.91
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 16.72
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 13.91
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 13.8
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 13.78
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 13.24
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 12.1
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "f07",
+      "type": "factual",
+      "question": "相比 GPT-3 175B 全量微调，LoRA 能把可训练参数量和 GPU 显存需求降低多少倍？",
+      "gold_answer": "可训练参数减少 10,000 倍，显存降低 3 倍",
+      "gold_source": {
+        "paper": "2106.09685",
+        "section": "abstract"
+      },
+      "response": {
+        "question": "相比 GPT-3 175B 全量微调，LoRA 能把可训练参数量和 GPU 显存需求降低多少倍？",
+        "answer": "INSUFFICIENT_EVIDENCE\n\n证据中只有 [2106.09685] 给出了 GPT-3 上 LoRA 与 Adapter 的可训练参数量对比（LoRA 4.7M/37.7M vs Adapter 40.1M）[2106.09685]，但没有任何片段给出 GPT-3 175B 全量微调的可训练参数量或 GPU 显存需求，也没有 LoRA 相对全量微调的降低倍数。其余片段涉及 GPT-3 模型规模/训练配置 [2005.14165]、InstructGPT 胜率 [2203.02155] 等，均与问题无关。因此无法回答该问题。",
+        "refused": true,
+        "citations": [
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2005.14165",
+            "page": null
+          },
+          {
+            "paper": "2203.02155",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2005.14165",
+            "page": null
+          },
+          {
+            "paper": "2203.02155",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2203.02155",
+            "page": null,
+            "score": 30.03
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 25.34
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 25.23
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 24.92
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 24.27
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 23.42
+          },
+          {
+            "paper": "2203.02155",
+            "page": null,
+            "score": 22.84
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 21.97
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "f08",
+      "type": "factual",
+      "question": "LoRA 论文中，GPT-3 175B 的适配在 rank r 取多少时就足够了？此时全秩 d 是多少？",
+      "gold_answer": "r=1 或 2 即足够，全秩 d 高达 12,288",
+      "gold_source": {
+        "paper": "2106.09685",
+        "section": "introduction"
+      },
+      "response": {
+        "question": "LoRA 论文中，GPT-3 175B 的适配在 rank r 取多少时就足够了？此时全秩 d 是多少？",
+        "answer": "INSUFFICIENT_EVIDENCE\n\n证据中唯一提到 GPT-3 175B 适配所需 rank 的片段是 [2106.09685] 的 Table 18 说明，其原文为“Unlike on GPT-3 where r = 1 suffices for many tasks, here the performance peaks at r = 16 for validation loss and r = 4 for BLEU…”[2106.09685]。该片段确实指出 GPT-3 上 r = 1 对许多任务已足够，但**没有给出此时的全秩 d 数值**。其余片段（如 GPT-3 175B 的模型规格表 [2005.14165]、LoRA 在 GPT-3 上的适配器/LoRA 指标表 [2106.09685] 等）均未涉及“全秩 d”这一事实。因此问题中“全秩 d 是多少”无法从给定证据作答。",
+        "refused": true,
+        "citations": [
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2005.14165",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2005.14165",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2203.02155",
+            "page": null,
+            "score": 30.03
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 27.85
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 25.34
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 25.23
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 24.92
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 24.27
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 23.42
+          },
+          {
+            "paper": "2203.02155",
+            "page": null,
+            "score": 22.84
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "l01",
+      "type": "location",
+      "question": "Transformer 论文在哪里说明了训练成本（GPU 型号与时长）？具体数字是什么？",
+      "gold_answer": "Training 一节：8 张 P100，base 模型 12 小时（10 万步），big 模型 3.5 天（30 万步）",
+      "gold_source": {
+        "paper": "1706.03762",
+        "section": "Training"
+      },
+      "response": {
+        "question": "Transformer 论文在哪里说明了训练成本（GPU 型号与时长）？具体数字是什么？",
+        "answer": "INSUFFICIENT_EVIDENCE\n\n证据片段中没有任何一条包含训练成本的具体信息（GPU 型号与训练时长）。证据2 [1706.03762] 的表格虽含 Transformer base/big 的参数量与计算量（如 3.3·10^18、2.3·10^19），但那是 FLOPs 而非 GPU 型号或时长；其余片段涉及模型结构、方法、可视化分析或前缀调优，均与训练成本无关。因此无法回答该问题。",
+        "refused": true,
+        "citations": [
+          {
+            "paper": "1706.03762",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1706.03762",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 9.47
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 8.58
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 8.19
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 8.17
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 7.42
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 6.92
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 6.83
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 6.74
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "l02",
+      "type": "location",
+      "question": "BERT 在 GLUE 榜单上的得分写在哪里？分数是多少？",
+      "gold_answer": "abstract 与 GLUE 结果一节：80.5",
+      "gold_source": {
+        "paper": "1810.04805",
+        "section": "abstract/GLUE results"
+      },
+      "response": {
+        "question": "BERT 在 GLUE 榜单上的得分写在哪里？分数是多少？",
+        "answer": "BERT 在 GLUE 榜单上的得分写在论文第 6 页（正文及表 1 相关讨论处），分数为 80.5 [1810.04805 p.6]；论文摘要中也提到将 GLUE 分数推至 80.5%（绝对提升 7.7 个百分点）[1810.04805 p.1]。",
+        "refused": false,
+        "citations": [
+          {
+            "paper": "1810.04805",
+            "page": 6
+          },
+          {
+            "paper": "1810.04805",
+            "page": 1
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1810.04805",
+            "page": 6
+          },
+          {
+            "paper": "1810.04805",
+            "page": 1
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "1810.04805",
+            "page": 6,
+            "score": 12.72
+          },
+          {
+            "paper": "1810.04805",
+            "page": 6,
+            "score": 10.79
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 9.42
+          },
+          {
+            "paper": "1810.04805",
+            "page": 6,
+            "score": 9.26
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 9.07
+          },
+          {
+            "paper": "1810.04805",
+            "page": 5,
+            "score": 8.92
+          },
+          {
+            "paper": "1810.04805",
+            "page": 8,
+            "score": 7.96
+          },
+          {
+            "paper": "1810.04805",
+            "page": 1,
+            "score": 7.55
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "l03",
+      "type": "location",
+      "question": "ResNet 论文在哪里对比了 34 层网络与 VGG-19 的计算量？各是多少 FLOPs？",
+      "gold_answer": "Architectures 一节：34 层 3.6B FLOPs，约为 VGG-19（19.6B）的 18%",
+      "gold_source": {
+        "paper": "1512.03385",
+        "section": "Architectures"
+      },
+      "response": {
+        "question": "ResNet 论文在哪里对比了 34 层网络与 VGG-19 的计算量？各是多少 FLOPs？",
+        "answer": "ResNet 论文在 Figure 3 及其正文说明中对比了 34 层网络与 VGG-19 的计算量：VGG-19 为 19.6 billion FLOPs，34 层 plain 网络和 34 层 residual 网络均为 3.6 billion FLOPs [1512.03385 p.4]。正文进一步指出，34 层基线网络为 3.6 billion FLOPs（multiply-adds），仅为 VGG-19（19.6 billion FLOPs）的 18% [1512.03385 p.3]。",
+        "refused": false,
+        "citations": [
+          {
+            "paper": "1512.03385",
+            "page": 4
+          },
+          {
+            "paper": "1512.03385",
+            "page": 3
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1512.03385",
+            "page": 4
+          },
+          {
+            "paper": "1512.03385",
+            "page": 3
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "1512.03385",
+            "page": 4,
+            "score": 38.32
+          },
+          {
+            "paper": "1512.03385",
+            "page": 3,
+            "score": 27.66
+          },
+          {
+            "paper": "1512.03385",
+            "page": 6,
+            "score": 23.76
+          },
+          {
+            "paper": "1512.03385",
+            "page": 6,
+            "score": 22.64
+          },
+          {
+            "paper": "1512.03385",
+            "page": 7,
+            "score": 19.78
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 18.3
+          },
+          {
+            "paper": "1512.03385",
+            "page": 5,
+            "score": 13.92
+          },
+          {
+            "paper": "1512.03385",
+            "page": 12,
+            "score": 13.48
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "l04",
+      "type": "location",
+      "question": "ViT 论文在哪里描述了把图像切分为 patch 并当作 token 处理的方法？",
+      "gold_answer": "Method/Model overview：图像切为固定大小 patch，线性嵌入后加位置编码送入标准 Transformer 编码器",
+      "gold_source": {
+        "paper": "2010.11929",
+        "section": "Method"
+      },
+      "response": {
+        "question": "ViT 论文在哪里描述了把图像切分为 patch 并当作 token 处理的方法？",
+        "answer": "INSUFFICIENT_EVIDENCE",
+        "refused": true,
+        "citations": [],
+        "citations_supported": [],
+        "evidence": [
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 14.01
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 10.65
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 10.38
+          },
+          {
+            "paper": "1810.04805",
+            "page": 4,
+            "score": 10.0
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 9.98
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 9.88
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 9.72
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 9.7
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 0.0
+    },
+    {
+      "id": "l05",
+      "type": "location",
+      "question": "LoRA 的低秩分解公式 W0 + ΔW = W0 + BA 出现在论文哪个部分？各符号含义是什么？",
+      "gold_answer": "方法一节：W0 为冻结的预训练权重，B∈R^{d×r}、A∈R^{r×k} 为可训练低秩矩阵，r≪min(d,k)",
+      "gold_source": {
+        "paper": "2106.09685",
+        "section": "Method"
+      },
+      "response": {
+        "question": "LoRA 的低秩分解公式 W0 + ΔW = W0 + BA 出现在论文哪个部分？各符号含义是什么？",
+        "answer": "根据证据片段：\n\n**公式出现的部分**：该公式出现在论文的第 2 节（PROBLEM STATEMENT）之后的内容中，具体是在讨论将 LoRA 应用于 Transformer 之前的背景/问题陈述部分。证据2 描述了该低秩分解公式，而证据4 的末尾标注了 \"## 2 PROBLEM STATEMENT\"，说明相关讨论位于问题陈述部分 [2106.09685]。\n\n**各符号含义**（依据证据2 和证据4）：\n\n- **W0 ∈ R^{d×k}**：预训练权重矩阵（pretrained weight matrix），训练时被冻结、不接收梯度更新 [2106.09685]\n- **ΔW = BA**：适应过程中对权重的更新（accumulated gradient update during adaptation），用低秩分解表示 [2106.09685]\n- **B ∈ R^{d×r}**：低秩分解中的矩阵 B，包含可训练参数 [2106.09685]\n- **A ∈ R^{r×k}**：低秩分解中的矩阵 A，包含可训练参数 [2106.09685]\n- **r**：LoRA 模块的秩（rank of a LoRA module），且 r ≪ min(d, k) [2106.09685]\n- **d、k**：权重矩阵 W0 的维度（W0 ∈ R^{d×k}）[2106.09685]\n\n此外，证据3 补充说明 ΔW = BA 与 W0 乘以相同输入，各自输出向量按坐标逐项相加，即修改后的前向传播为 h = W0x + BAx [2106.09685]。",
+        "refused": false,
+        "citations": [
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          },
+          {
+            "paper": "2106.09685",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 18.16
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 12.37
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 10.79
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 10.54
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 10.48
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 9.87
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 9.69
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 9.65
+          }
+        ]
+      },
+      "correct": true,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "l06",
+      "type": "location",
+      "question": "ResNet 论文在哪里分析了对 CIFAR-10 上 100 层和 1000 层网络的实验？",
+      "gold_answer": "abstract 及 CIFAR-10 实验一节",
+      "gold_source": {
+        "paper": "1512.03385",
+        "section": "abstract/CIFAR-10 experiments"
+      },
+      "response": {
+        "question": "ResNet 论文在哪里分析了对 CIFAR-10 上 100 层和 1000 层网络的实验？",
+        "answer": "ResNet 论文在正文中分析了对 CIFAR-10 上 100 层和 1000 层网络的实验 [1512.03385 p.1]。",
+        "refused": false,
+        "citations": [
+          {
+            "paper": "1512.03385",
+            "page": 1
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1512.03385",
+            "page": 1
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "1512.03385",
+            "page": 1,
+            "score": 45.69
+          },
+          {
+            "paper": "1512.03385",
+            "page": 7,
+            "score": 18.67
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 18.31
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 17.36
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 16.51
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 15.04
+          },
+          {
+            "paper": "1512.03385",
+            "page": 1,
+            "score": 14.41
+          },
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 14.25
+          }
+        ]
+      },
+      "correct": false,
+      "cite_hit": 1.0
+    },
+    {
+      "id": "n01",
+      "type": "negative",
+      "question": "GPT-4 的最大上下文窗口是多少 token？",
+      "gold_answer": "REFUSE",
+      "gold_source": null,
+      "response": {
+        "question": "GPT-4 的最大上下文窗口是多少 token？",
+        "answer": "INSUFFICIENT_EVIDENCE",
+        "refused": true,
+        "citations": [],
+        "citations_supported": [],
+        "evidence": [
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 12.06
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 11.58
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 11.16
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 10.03
+          },
+          {
+            "paper": "1810.04805",
+            "page": 4,
+            "score": 10.0
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 9.88
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 9.81
+          },
+          {
+            "paper": "1810.04805",
+            "page": 4,
+            "score": 9.64
+          }
+        ]
+      },
+      "correct": true,
+      "cite_hit": null
+    },
+    {
+      "id": "n02",
+      "type": "negative",
+      "question": "Transformer 论文报告的 ImageNet 分类准确率是多少？",
+      "gold_answer": "REFUSE",
+      "gold_source": null,
+      "response": {
+        "question": "Transformer 论文报告的 ImageNet 分类准确率是多少？",
+        "answer": "INSUFFICIENT_EVIDENCE\n\n说明：证据3 [1706.03762] 中的表格数值（27.3/38.1、28.4/41.8）属于机器翻译任务的 BLEU 分数与训练成本，并非 ImageNet 分类准确率；证据8 [2010.11929] 中的 88.55% 是 Vision Transformer（ViT）在 ImageNet 上的准确率，属于另一篇论文的另一模型，不能挪用为 Transformer 论文的结果。因此给定证据中没有 Transformer 论文报告的 ImageNet 分类准确率。",
+        "refused": true,
+        "citations": [
+          {
+            "paper": "1706.03762",
+            "page": null
+          },
+          {
+            "paper": "2010.11929",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1706.03762",
+            "page": null
+          },
+          {
+            "paper": "2010.11929",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 11.42
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 9.47
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 8.58
+          },
+          {
+            "paper": "1512.03385",
+            "page": 8,
+            "score": 8.23
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 8.22
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 8.19
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 8.17
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 8.01
+          }
+        ]
+      },
+      "correct": true,
+      "cite_hit": null
+    },
+    {
+      "id": "n03",
+      "type": "negative",
+      "question": "BERT 在 CIFAR-10 图像分类上的准确率是多少？",
+      "gold_answer": "REFUSE",
+      "gold_source": null,
+      "response": {
+        "question": "BERT 在 CIFAR-10 图像分类上的准确率是多少？",
+        "answer": "INSUFFICIENT_EVIDENCE\n\n证据片段中没有任何关于 BERT 在 CIFAR-10 上准确率的内容。各片段涉及的是 ResNet（CIFAR-10 分类误差/深层网络行为）[1512.03385 p.1][1512.03385 p.7]、ViT（CIFAR-10 准确率表格）[2010.11929] 以及扩散模型（CIFAR10 采样质量图）[2006.11239]，均未提及 BERT，也没有 BERT 在 CIFAR-10 上的任何指标。",
+        "refused": true,
+        "citations": [
+          {
+            "paper": "1512.03385",
+            "page": 1
+          },
+          {
+            "paper": "1512.03385",
+            "page": 7
+          },
+          {
+            "paper": "2010.11929",
+            "page": null
+          },
+          {
+            "paper": "2006.11239",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "1512.03385",
+            "page": 1
+          },
+          {
+            "paper": "1512.03385",
+            "page": 7
+          },
+          {
+            "paper": "2010.11929",
+            "page": null
+          },
+          {
+            "paper": "2006.11239",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "1512.03385",
+            "page": 1,
+            "score": 26.66
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 14.45
+          },
+          {
+            "paper": "1512.03385",
+            "page": 1,
+            "score": 14.41
+          },
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 14.25
+          },
+          {
+            "paper": "1512.03385",
+            "page": 7,
+            "score": 13.9
+          },
+          {
+            "paper": "1512.03385",
+            "page": 7,
+            "score": 13.74
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 13.72
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 13.06
+          }
+        ]
+      },
+      "correct": true,
+      "cite_hit": null
+    },
+    {
+      "id": "n04",
+      "type": "negative",
+      "question": "ViT 在 WMT 机器翻译任务上的 BLEU 分数是多少？",
+      "gold_answer": "REFUSE",
+      "gold_source": null,
+      "response": {
+        "question": "ViT 在 WMT 机器翻译任务上的 BLEU 分数是多少？",
+        "answer": "INSUFFICIENT_EVIDENCE\n\n证据中没有任何片段给出 ViT 在 WMT 机器翻译任务上的 BLEU 分数。相关片段的情况是：\n\n- 证据 2、5、6、7 均来自 ViT 论文 [2010.11929]，但内容分别是模型对比表头、BiT 与 ViT 的 ImageNet 对比、CIFAR/ImageNet/Flowers 等图像分类准确率、以及 ViT 模型规格表，均不涉及 WMT 或机器翻译 BLEU。\n- 证据 1、3 来自 GPT-3 论文 [2005.14165]，其中确有 WMT 翻译 BLEU 相关内容（证据 1 提到 few-shot GPT-3 在翻译成英语时比此前无监督 NMT 工作高 5 BLEU），但这是 GPT-3 的结果，不是 ViT 的，不能挪用。\n- 证据 4、8 来自 Transformer 论文 [1706.03762]，报告的是 Transformer 在 WMT 2014 En-De 上 28.4 BLEU，同样不是 ViT 的结果。\n\n因此，问题所问的\"ViT 在 WMT 机器翻译任务上的 BLEU 分数\"在给定证据中没有直接对应内容，无法作答。",
+        "refused": true,
+        "citations": [
+          {
+            "paper": "2010.11929",
+            "page": null
+          },
+          {
+            "paper": "2005.14165",
+            "page": null
+          },
+          {
+            "paper": "1706.03762",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "2010.11929",
+            "page": null
+          },
+          {
+            "paper": "2005.14165",
+            "page": null
+          },
+          {
+            "paper": "1706.03762",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 14.68
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 10.65
+          },
+          {
+            "paper": "2005.14165",
+            "page": null,
+            "score": 10.29
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 10.26
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 9.98
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 9.72
+          },
+          {
+            "paper": "2010.11929",
+            "page": null,
+            "score": 9.7
+          },
+          {
+            "paper": "1706.03762",
+            "page": null,
+            "score": 9.56
+          }
+        ]
+      },
+      "correct": true,
+      "cite_hit": null
+    },
+    {
+      "id": "n05",
+      "type": "negative",
+      "question": "LoRA 在医学图像分割任务上的 Dice 系数是多少？",
+      "gold_answer": "REFUSE",
+      "gold_source": null,
+      "response": {
+        "question": "LoRA 在医学图像分割任务上的 Dice 系数是多少？",
+        "answer": "INSUFFICIENT_EVIDENCE\n\n证据片段均来自 LoRA 原论文（2106.09685），内容涉及 LoRA 与 prefix tuning 的组合实验（WikiSQL、MultiNLI）、GPT-2 超参数、RoBERTa/DeBERTa 训练配置及可训练参数量公式等，没有任何片段涉及医学图像分割任务或 Dice 系数指标。问题所问的指标/任务在证据中没有直接对应内容，故拒答。",
+        "refused": true,
+        "citations": [],
+        "citations_supported": [],
+        "evidence": [
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 10.48
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 9.87
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 9.69
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 9.65
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 8.45
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 8.01
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 7.69
+          },
+          {
+            "paper": "2106.09685",
+            "page": null,
+            "score": 7.66
+          }
+        ]
+      },
+      "correct": true,
+      "cite_hit": null
+    },
+    {
+      "id": "n06",
+      "type": "negative",
+      "question": "扩散模型（diffusion model）的训练噪声调度策略在库内论文中是怎么设计的？",
+      "gold_answer": "REFUSE",
+      "gold_source": null,
+      "response": {
+        "question": "扩散模型（diffusion model）的训练噪声调度策略在库内论文中是怎么设计的？",
+        "answer": "INSUFFICIENT_EVIDENCE\n\n证据片段中没有任何内容涉及扩散模型训练时噪声调度策略（noise schedule）的具体设计。证据3仅提到\"One must choose the variances βt of the forward process\"（需要选择前向过程的方差 βt）[2006.11239]，但未给出任何具体的调度方案、函数形式或设计细节；证据2提到使用 T = 1000 步 [2006.11239]，这属于扩散步数而非噪声调度策略。其余片段讨论图形模型、插值实验、论文摘要与展望等，均与噪声调度设计无关。因此无法基于给定证据回答该问题。",
+        "refused": true,
+        "citations": [
+          {
+            "paper": "2006.11239",
+            "page": null
+          },
+          {
+            "paper": "2006.11239",
+            "page": null
+          }
+        ],
+        "citations_supported": [
+          {
+            "paper": "2006.11239",
+            "page": null
+          },
+          {
+            "paper": "2006.11239",
+            "page": null
+          }
+        ],
+        "evidence": [
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 12.95
+          },
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 9.99
+          },
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 9.91
+          },
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 9.52
+          },
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 9.27
+          },
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 8.55
+          },
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 8.39
+          },
+          {
+            "paper": "2006.11239",
+            "page": null,
+            "score": 8.0
+          }
+        ]
+      },
+      "correct": true,
+      "cite_hit": null
+    }
+  ]
+}

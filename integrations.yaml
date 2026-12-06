@@ -55,6 +55,15 @@ integrations:
     scene: cite
     data_level_max: L1
     note: "引用核验（W6，与 CiteAudit 二选一）；先试用并记录失败案例"
+  - name: deepseek
+    kind: api
+    status: enabled
+    scene: qa
+    data_level_max: L0   # 外部 LLM API：只允许公开论文内容（在审论文 QA 走本地模型，W4+）
+    base_url: "https://api.deepseek.com"
+    model: deepseek-chat
+    api_key_env: DEEPSEEK_API_KEY
+    note: "F3 主力被测模型；token 用量经 invoke 第四件事自动进成本台账"
   - name: litellm
     kind: pylib
     status: trial

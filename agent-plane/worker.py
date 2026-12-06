@@ -28,15 +28,18 @@ from typing import Any
 import grpc
 import jwt
 import redis.asyncio as aioredis
+import yaml
 from opentelemetry import trace
 from rw.v1 import event_pb2, event_pb2_grpc, task_pb2
 
 # 统一接入层（§10.3）：注册表/数据级校验/调用/审计/成本都在 integrations.py
 from integrations import (  # noqa: F401  (check_data_level/DataLevelViolation 供测试复用)
+    DATA_LEVEL_ORDER,
     DataLevelViolation,
     IntegrationHub,
     check_data_level,
 )
+from retriever import BM25Retriever, Retriever
 from telemetry import init_tracer, is_valid_trace_id, new_trace_id, remote_parent_ctx
 
 logger = logging.getLogger("worker")
@@ -291,14 +294,146 @@ async def run_parse_pdf(
     )
 
 
+# ---- F3 场景：文献 QA ----
+
+QA_SYSTEM_PROMPT = """你是科研工作台的文献问答助手。规则：
+1. 只能基于给定的证据片段回答，不得使用任何外部知识
+2. 每个关键论断后标注出处，格式 [论文标识 p.页码]；证据无页码时用 [论文标识]
+3. 证据片段可能来自多篇论文，其中混有噪声——你的任务是甄别出真正回答问题的片段
+4. 只要任一证据片段包含回答问题所需的具体事实/数字，就必须作答；只有所有片段都与问题无关时才回复 INSUFFICIENT_EVIDENCE
+5. 问题所问的指标/任务若在证据中没有直接对应内容，必须拒答——严禁把证据里其他任务、其他指标的数字挪用过来充当答案（张冠李戴也是幻觉）
+6. 拒答是最后手段：该拒不拒是幻觉，不该拒而拒是失职"""
+
+_CITATION_RE = re.compile(r"\[([^\[\]\s]+)(?:\s+p\.(\d+))?\]")
+_REFUSAL = "INSUFFICIENT_EVIDENCE"
+
+
+def extract_citations(answer: str) -> list[tuple[str, int | None]]:
+    """从回答中抽出处引用：[(paper, page|None)]。"""
+    return [
+        (m.group(1), int(m.group(2)) if m.group(2) else None)
+        for m in _CITATION_RE.finditer(answer)
+    ]
+
+
+def is_refusal(answer: str) -> bool:
+    return _REFUSAL in answer
+
+
+def _load_paper_levels(papers_dir: Path) -> dict[str, str]:
+    # workspace 内的覆盖优先（私有新增论文本地登记）；仓库根的是声明源（可提交，
+    # stem 本身不敏感）。YAML 会把 1706.03762 这类 stem 解析成浮点键——必须归一成
+    # 字符串，否则查表永远落空、默认 L1，L0 论文全被误过滤（实测踩坑）
+    for candidate in (
+        papers_dir / "levels.yaml",
+        REGISTRY_PATH.parent / "paper_levels.yaml",
+    ):
+        if candidate.exists():
+            raw = yaml.safe_load(candidate.read_text()).get("levels", {})
+            return {str(k): str(v) for k, v in raw.items()}
+    return {}
+
+
+def _default_retriever() -> Retriever:
+    """索引 workspace/papers/ 全部 md（懒加载单例）。换向量检索只动这里。"""
+    global _RETRIEVER
+    if _RETRIEVER is None:
+        _RETRIEVER = BM25Retriever()
+        if WORKSPACE_PAPERS.exists():
+            for md in sorted(WORKSPACE_PAPERS.glob("*.md")):
+                _RETRIEVER.index_file(md)
+    return _RETRIEVER
+
+
+_RETRIEVER = None
+
+
+async def run_qa_ask(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """库内文献 QA：BM25 检索 → 证据拼装 → LLM（过统一接入层）→ 出处核验。
+
+    数据分级双保险（§14）：① invoke 前的集成级校验（deepseek 只收 L0）；
+    ② 检索结果按 levels.yaml 过滤——L0 任务的证据里绝不混入 L1 在审论文。
+    """
+    question = task.args["question"]
+    data_level = task.args.get("data_level", "L1")
+    k = int(task.args.get("k", "8"))
+
+    retriever = _default_retriever()
+    levels = _load_paper_levels(WORKSPACE_PAPERS)
+    allowed = DATA_LEVEL_ORDER[data_level]
+    hits = [
+        h
+        for h in retriever.search(question, k=k * 3)
+        if DATA_LEVEL_ORDER[levels.get(h.chunk.paper, "L1")] <= allowed  # 未登记默认 L1
+    ][:k]
+    sink.progress(f"检索到 {len(hits)} 个证据块（数据级 {data_level}）", 20)
+
+    if not hits:
+        answer = _REFUSAL
+        usage_note = "no evidence, refused without LLM call"
+    else:
+        evidence = "\n\n".join(
+            f"--- 证据{i + 1} [{h.chunk.paper}"
+            + (f" p.{h.chunk.page}" if h.chunk.page else "")
+            + f"] ---\n{h.chunk.text}"
+            for i, h in enumerate(hits)
+        )
+        messages = [
+            {"role": "system", "content": QA_SYSTEM_PROMPT},
+            {"role": "user", "content": f"证据片段：\n{evidence}\n\n问题：{question}"},
+        ]
+        res = await hub.invoke(
+            "deepseek", "chat", {"messages": messages}, sink, data_level=data_level
+        )
+        answer = res.text
+        usage_note = None
+
+    # 出处核验（确定性）：引用的 (paper, page) 必须真的在检索到的证据里
+    cited = extract_citations(answer)
+    evidence_keys = {(h.chunk.paper, h.chunk.page) for h in hits}
+    evidence_papers = {h.chunk.paper for h in hits}
+    supported = [
+        {"paper": p, "page": pg}
+        for p, pg in cited
+        if (p, pg) in evidence_keys
+        or (pg is None and p in evidence_papers)
+        or (p in evidence_papers and (p, None) in evidence_keys)
+    ]
+
+    sink.progress(f"回答完成：{len(supported)}/{len(cited)} 处引证可核验", 90)
+    return json.dumps(
+        {
+            "question": question,
+            "answer": answer,
+            "refused": is_refusal(answer),
+            "citations": [{"paper": p, "page": pg} for p, pg in cited],
+            "citations_supported": supported,
+            "evidence": [
+                {
+                    "paper": h.chunk.paper,
+                    "page": h.chunk.page,
+                    "score": round(h.score, 2),
+                }
+                for h in hits
+            ],
+            **({"note": usage_note} if usage_note else {}),
+        },
+        ensure_ascii=False,
+    )
+
+
 async def run_scene(
     task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
 ) -> str:
-    """场景路由。W3：lit-workflow/search + parse/pdf。"""
+    """场景路由。W3：lit-workflow/search + parse/pdf + qa/ask。"""
     if task.scene == "lit-workflow" and task.action == "search":
         return await run_lit_search(task, hub, sink)
     if task.scene == "parse" and task.action == "pdf":
         return await run_parse_pdf(task, hub, sink)
+    if task.scene == "qa" and task.action == "ask":
+        return await run_qa_ask(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 
