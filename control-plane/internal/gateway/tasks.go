@@ -28,6 +28,11 @@ func NewMuxWithDeps(d *Deps) *http.ServeMux {
 	mux := NewMux()
 	mux.HandleFunc("POST /api/v1/tasks", d.handleSubmitTask)
 	mux.HandleFunc("GET /api/v1/tasks/{id}", d.handleGetTask)
+	// W7 只读面板（issue #37）：全部 GET、无写交互
+	mux.HandleFunc("GET /api/v1/audits", d.handleListAudits)
+	mux.HandleFunc("GET /api/v1/cost/summary", d.handleCostSummary)
+	mux.HandleFunc("GET /api/v1/trace/query", d.handleTraceQuery)
+	mux.HandleFunc("GET /panel/", d.handlePanel)
 	return mux
 }
 

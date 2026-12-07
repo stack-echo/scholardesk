@@ -314,8 +314,12 @@ class IntegrationHub:
                 sink.tool_call(name, summary, result.duration_ms, True)
 
         # 4. 成本事件：LLM 集成才有 token 用量；纯工具调用为 0，不发空事件
+        # 模型名取注册表声明的真实 model id（deepseek-chat）而非集成名
+        # （deepseek）——控制面定价表按 model id 匹配，否则静默按 0 计价
+        # （W7 面板成本图表暴露的这个口径错位）
         if result.usage:
-            sink.token_usage(result.integration, *result.usage)
+            model = self.entry(result.integration).get("model", result.integration)
+            sink.token_usage(model, *result.usage)
         return result
 
     async def _call_once(

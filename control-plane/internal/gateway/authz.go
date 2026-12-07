@@ -40,11 +40,12 @@ func TraceIDFrom(r *http.Request) string {
 
 // Authz 中间件：先认证（Bearer JWT）后鉴权（角色→路由策略）。
 // 失败即 401/403、写 audit_records（type=authz_deny，append-only）——判据②的产生点。
-// /healthz 是唯一豁免路由（技术设计 §5）。
+// /healthz 豁免（技术设计 §5）；/panel/ 是静态 HTML 壳，无数据，豁免（§15）——
+// 浏览器导航拿不到 Authorization 头，数据 API 仍全部 admin 保护。
 func Authz(secret string, db *store.DB) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/healthz" {
+			if r.URL.Path == "/healthz" || strings.HasPrefix(r.URL.Path, "/panel/") {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -78,6 +79,9 @@ func Authz(secret string, db *store.DB) func(http.Handler) http.Handler {
 func roleAllowed(role string, r *http.Request) bool {
 	if strings.HasPrefix(r.URL.Path, "/api/v1/") {
 		return role == authn.RoleAdmin
+	}
+	if strings.HasPrefix(r.URL.Path, "/panel/") {
+		return role == authn.RoleAdmin // W7 只读面板同属治理面
 	}
 	return false // 未列入 API 表的路径默认拒绝
 }

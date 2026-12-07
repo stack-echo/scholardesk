@@ -5,10 +5,9 @@
 
 ## 当前状态（2026-12-06）
 
-- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜W5 ✅｜**W6 对账完成：四判据全部达标，平台形态成立**（evals/reports/w6-criteria-2026-12-07.md）
-- **下一个任务**：**W7**（只读 Web 面板 + F10 记忆治理候选；判据④脚本护栏 issue #46 待 ADR）
-- **W6 检查点裁定**：F7 维持砍项；后端强化包按预注册条件（外部反馈）评估
-- **判据④ 假达标事故已修复**：`_load_paper_levels` 合并语义（声明源 + workspace 覆盖），回归测试在 test_qa.py
+- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜W5 ✅｜W6 对账 ✅（四判据全过）｜**W7 进行中 1/N：#37 只读 Web 面板 ✅**
+- **下一个任务**：W7 候选——#42 F10 记忆治理｜#33 溯源抽检｜#34 溯源打磨｜#36 长任务稳定性｜#38 E2E 演示｜#39 README｜#40 v1.0.0（顺序见排期）
+- **面板**：`http://127.0.0.1:8080/panel/`（静态壳公开，数据 API admin token 走 localStorage 注入）；新发现三个 bug 已修（cost_ledger 缺迁移 0004 / 定价表 1000 倍单位错 / token_usage 用集成名非 model id）
 - **判据③ 已达标**：trace-bench core 7/7 + judge 3/3（evals/criteria/trace_bench.py，10 题全来自 KGC-CLIP 真实事故；ADR-006 已修订：派生匹配只留乘积族，勿改回和/差）
 - **F5 PaperBanana**：generate 路线 enabled（VLM=qwen3-vl-plus、图像=qwen-image-3.0-pro，经千问 MaaS）；plot 路线禁用（试用笔记有失败记录）；⚠️ provider 补丁在 uv tool 环境内，**`uv tool` 重装/升级 paperbanana 后必须重新打 URL 回退补丁**（site-packages/openai_imagen.py，补丁内容见试用笔记）
 - **judge 状态**：✅ qwen-max 就位——端点是千问 MaaS（`https://maas.qianwenaiapi.com/compatible-mode/v1`，可用 QWEN_BASE_URL 覆盖），不是 dashscope 直连；LitQA2 重判 6/7 与顶班裁判逐题一致

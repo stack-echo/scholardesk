@@ -105,10 +105,14 @@ func TestSettleRefundsDifference(t *testing.T) {
 }
 
 func TestPriceMicro(t *testing.T) {
-	// deepseek-chat: 1M in=$0.27, 1M out=$1.10 → 100k in + 50k out = 27+55=82 微美元？重算：
-	// 100000*270/1e6=27, 50000*1100/1e6=55 → 82
-	if got := PriceMicro("deepseek-chat", 100_000, 50_000); got != 82 {
-		t.Fatalf("want 82 micro-USD, got %d", got)
+	// deepseek-chat: 1M in=$0.27=270000 微美元, 1M out=$1.10=1100000 微美元
+	// 100000*270000/1e6=27000, 50000*1100000/1e6=55000 → 82000
+	if got := PriceMicro("deepseek-chat", 100_000, 50_000); got != 82_000 {
+		t.Fatalf("want 82000 micro-USD, got %d", got)
+	}
+	// 小调用不再被截断成 0：1449 in + 46 out = 391 + 50 = 441 微美元
+	if got := PriceMicro("deepseek-chat", 1449, 46); got != 441 {
+		t.Fatalf("want 441 micro-USD, got %d", got)
 	}
 	if got := PriceMicro("unknown-model", 1000, 1000); got != 0 {
 		t.Fatalf("unknown model must price 0, got %d", got)

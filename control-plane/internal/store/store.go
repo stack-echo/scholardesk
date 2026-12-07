@@ -165,6 +165,7 @@ type Audit struct {
 	OK        bool
 	TokensIn  int64
 	TokensOut int64
+	CreatedAt int64 // 读取路径回填；InsertAudit 由库侧赋值，调用方勿设
 }
 
 // InsertAudit 追加审计记录。
@@ -191,6 +192,67 @@ func (d *DB) CountAuditsByType(typ string) (int, error) {
 	err := d.db.QueryRow(
 		`SELECT COUNT(*) FROM audit_records WHERE type = ?`, typ).Scan(&n)
 	return n, err
+}
+
+// ListAudits 最近审计记录（W7 只读面板，按时间倒序）。
+func (d *DB) ListAudits(limit int, typ string) ([]Audit, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	query := `SELECT event_id, task_id, trace_id, actor, type, target, summary, ok, tokens_in, tokens_out, created_at
+		FROM audit_records`
+	args := []any{}
+	if typ != "" {
+		query += ` WHERE type = ?`
+		args = append(args, typ)
+	}
+	query += ` ORDER BY id DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := d.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Audit{}
+	for rows.Next() {
+		var a Audit
+		if err := rows.Scan(&a.EventID, &a.TaskID, &a.TraceID, &a.Actor,
+			&a.Type, &a.Target, &a.Summary, &a.OK, &a.TokensIn, &a.TokensOut,
+			&a.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// CostSummaryRow 按模型聚合的成本（W7 只读面板图表数据源）。
+type CostSummaryRow struct {
+	Model      string `json:"model"`
+	Calls      int64  `json:"calls"`
+	TokensIn   int64  `json:"tokens_in"`
+	TokensOut  int64  `json:"tokens_out"`
+	PriceMicro int64  `json:"price_micro"`
+}
+
+// CostSummaryByModel 按模型聚合成本台账。
+func (d *DB) CostSummaryByModel() ([]CostSummaryRow, error) {
+	rows, err := d.db.Query(
+		`SELECT model, COUNT(*), SUM(tokens_in), SUM(tokens_out), SUM(price_micro)
+		 FROM cost_ledger GROUP BY model ORDER BY SUM(tokens_in) + SUM(tokens_out) DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CostSummaryRow{}
+	for rows.Next() {
+		var r CostSummaryRow
+		if err := rows.Scan(&r.Model, &r.Calls, &r.TokensIn, &r.TokensOut, &r.PriceMicro); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 // CostEntry 对应 cost_ledger 表（与服务商账单对账用——判据④）。

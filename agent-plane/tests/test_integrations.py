@@ -12,6 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from integrations import (
+    CallResult,
     CLIIntegration,
     DataLevelViolation,
     IntegrationError,
@@ -243,5 +244,44 @@ def test_cli_env_injection_with_var_expansion(tmp_path, monkeypatch):
         sink = EventSink("t", "tr")
         res = await hub.invoke("env-cli", "gen", {}, sink)
         assert "secret-value-123" in res.text and "static-value" in res.text
+
+    run(main())
+
+
+def test_token_usage_reports_registry_model_id(tmp_path, monkeypatch):
+    """token_usage 事件的模型名必须是注册表 model id（deepseek-chat），
+    而非集成名（deepseek）——控制面定价表按 model id 匹配，错位则静默 0 价。"""
+    import integrations as integ
+
+    entries = (
+        "  - name: deepseek\n"
+        "    kind: api\n"
+        "    status: enabled\n"
+        "    data_level_max: L0\n"
+        '    base_url: "https://fake.local"\n'
+        "    model: deepseek-chat\n"
+        "    api_key_env: FAKE_KEY\n"
+    )
+    monkeypatch.setenv("FAKE_KEY", "sk-fake")
+
+    async def fake_call(self, tool, args):
+        return CallResult("ok", (100, 20))
+
+    monkeypatch.setattr(integ.APIIntegration, "call", fake_call)
+
+    async def main():
+        hub = make_hub(tmp_path, entries)
+        sink = EventSink("t", "tr")
+        await hub.invoke(
+            "deepseek",
+            "chat",
+            {"messages": [{"role": "user", "content": "hi"}]},
+            sink,
+        )
+        usage_events = [
+            e for e in sink.events if e.WhichOneof("payload") == "token_usage"
+        ]
+        assert len(usage_events) == 1
+        assert usage_events[0].token_usage.model == "deepseek-chat"
 
     run(main())

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScholarDesk 只读面板</title>
+<style>
+  :root { --fg: #2b2b2b; --muted: #8a8a8a; --accent: #3b6ea5; --ok: #2e7d32; --bad: #c62828; --bg: #fafafa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; color: var(--fg); background: var(--bg); }
+  header { padding: 12px 24px; background: #fff; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; }
+  header .muted { color: var(--muted); font-size: 12px; }
+  nav { display: flex; gap: 4px; }
+  nav button { border: 1px solid #ddd; background: #fff; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  nav button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  main { padding: 20px 24px; max-width: 1100px; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+  td.mono, .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  input, select { padding: 6px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; }
+  button.act { background: var(--accent); color: #fff; border: none; padding: 7px 16px; border-radius: 6px; cursor: pointer; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  canvas { display: block; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12.5px; }
+  .bar-label { width: 160px; text-align: right; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { flex: 1; background: #f0f0f0; border-radius: 3px; height: 16px; position: relative; }
+  .bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; min-width: 2px; }
+  .bar-val { width: 130px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+  .err { color: var(--bad); font-size: 13px; margin: 8px 0; }
+  details { margin: 6px 0; }
+  summary { cursor: pointer; color: var(--accent); }
+  .ctx { color: var(--muted); font-size: 12px; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #token-box { display: flex; gap: 8px; align-items: center; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ScholarDesk 只读面板</h1>
+  <span class="muted">audit 列表 · cost 图表 · trace 查询（只读，无写交互）</span>
+  <div id="token-box">
+    <input id="token" type="password" placeholder="admin token" size="28">
+    <button class="act" onclick="saveToken()">保存</button>
+  </div>
+  <nav>
+    <button id="tab-audit" class="active" onclick="showTab('audit')">审计</button>
+    <button id="tab-cost" onclick="showTab('cost')">成本</button>
+    <button id="tab-trace" onclick="showTab('trace')">溯源</button>
+  </nav>
+</header>
+<main>
+  <div id="err" class="err"></div>
+
+  <section id="sec-audit">
+    <div class="card">
+      <div class="row">
+        <select id="audit-type">
+          <option value="">全部类型</option>
+          <option value="tool_call">tool_call</option>
+          <option value="token_usage">token_usage</option>
+          <option value="authz_deny">authz_deny</option>
+          <option value="cost_deny">cost_deny</option>
+          <option value="lifecycle">lifecycle</option>
+          <option value="progress">progress</option>
+        </select>
+        <input id="audit-limit" type="number" value="50" min="1" max="500" style="width:80px">
+        <button class="act" onclick="loadAudits()">查询</button>
+      </div>
+      <table id="audit-table">
+        <thead><tr><th>时间</th><th>类型</th><th>目标</th><th>摘要</th><th>结果</th><th>tokens</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="sec-cost" class="hidden">
+    <div class="card" id="cost-total"></div>
+    <div class="card"><h3 style="margin-top:0">按模型聚合（tokens in+out）</h3><div id="cost-chart"></div></div>
+  </section>
+
+  <section id="sec-trace" class="hidden">
+    <div class="card">
+      <div class="row">
+        <input id="trace-value" placeholder="数值，如 1835" style="width:140px">
+        <input id="trace-tol" placeholder="相对容差（默认 1e-6）" style="width:160px">
+        <button class="act" onclick="loadTrace()">查询</button>
+      </div>
+      <div id="trace-result"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const errBox = document.getElementById('err');
+function err(m){ errBox.textContent = m || ''; }
+function token(){ return localStorage.getItem('rw_token') || ''; }
+function saveToken(){ localStorage.setItem('rw_token', document.getElementById('token').value); err(''); refresh(); }
+document.getElementById('token').value = token();
+
+async function api(path){
+  const r = await fetch(path, {headers: {'Authorization': 'Bearer ' + token()}});
+  if (!r.ok){ const b = await r.json().catch(()=>({})); throw new Error(r.status + ' ' + (b.message || r.statusText)); }
+  return r.json();
+}
+function esc(s){ const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+function fmtTime(ts){ if(!ts) return ''; return new Date(ts*1000).toLocaleString('zh-CN', {hour12:false}); }
+function fmtNum(n){ return n == null ? '' : n.toLocaleString('en-US'); }
+
+function showTab(name){
+  for (const n of ['audit','cost','trace']){
+    document.getElementById('sec-'+n).classList.toggle('hidden', n !== name);
+    document.getElementById('tab-'+n).classList.toggle('active', n === name);
+  }
+  refresh();
+}
+function refresh(){
+  const active = ['audit','cost','trace'].find(n => !document.getElementById('sec-'+n).classList.contains('hidden'));
+  if (active === 'audit') loadAudits();
+  if (active === 'cost') loadCost();
+}
+
+async function loadAudits(){
+  try {
+    err('');
+    const typ = document.getElementById('audit-type').value;
+    const limit = document.getElementById('audit-limit').value;
+    const j = await api('/api/v1/audits?limit=' + encodeURIComponent(limit) + (typ ? '&type=' + encodeURIComponent(typ) : ''));
+    const tb = document.querySelector('#audit-table tbody');
+    tb.innerHTML = '';
+    for (const a of j.data){
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td class="mono">' + esc(fmtTime(a.created_at)) + '</td>' +
+        '<td class="mono">' + esc(a.type) + '</td>' +
+        '<td class="mono">' + esc(a.target || '') + '</td>' +
+        '<td>' + esc(a.summary || '') + '</td>' +
+        '<td class="' + (a.ok ? 'ok' : 'bad') + '">' + (a.ok ? '✓' : '✗') + '</td>' +
+        '<td class="mono">' + (a.tokens_in || a.tokens_out ? esc(fmtNum(a.tokens_in)) + '/' + esc(fmtNum(a.tokens_out)) : '') + '</td>';
+      tb.appendChild(tr);
+    }
+  } catch(e){ err(String(e)); }
+}
+
+async function loadCost(){
+  try {
+    err('');
+    const j = await api('/api/v1/cost/summary');
+    const t = j.total;
+    document.getElementById('cost-total').innerHTML =
+      '<b>合计</b>：调用 ' + esc(fmtNum(t.calls)) + ' 次 · tokens in/out ' +
+      esc(fmtNum(t.tokens_in)) + ' / ' + esc(fmtNum(t.tokens_out)) +
+      ' · 台账成本 $' + esc((t.price_micro / 1e6).toFixed(4));
+    const chart = document.getElementById('cost-chart');
+    chart.innerHTML = '';
+    const max = Math.max(1, ...j.by_model.map(r => r.tokens_in + r.tokens_out));
+    for (const r of j.by_model){
+      const pct = ((r.tokens_in + r.tokens_out) / max * 100).toFixed(1);
+      const div = document.createElement('div');
+      div.className = 'bar-row';
+      div.innerHTML = '<span class="bar-label">' + esc(r.model) + '</span>' +
+        '<span class="bar-track"><span class="bar-fill" style="width:' + pct + '%"></span></span>' +
+        '<span class="bar-val">' + esc(fmtNum(r.tokens_in + r.tokens_out)) + ' tok</span>';
+      chart.appendChild(div);
+    }
+  } catch(e){ err(String(e)); }
+}
+
+async function loadTrace(){
+  try {
+    err('');
+    const v = document.getElementById('trace-value').value.trim();
+    const tol = document.getElementById('trace-tol').value.trim();
+    if (!v){ err('请输入数值'); return; }
+    const j = await api('/api/v1/trace/query?value=' + encodeURIComponent(v) + (tol ? '&rel_tol=' + encodeURIComponent(tol) : ''));
+    const box = document.getElementById('trace-result');
+    box.innerHTML = '<h3>直接命中（' + j.direct.length + '）</h3>';
+    const mk = (e, extra) => {
+      const det = document.createElement('details');
+      det.innerHTML = '<summary class="mono">' + esc(e.value_text) + ' · ' + esc(e.file_path) + ':' + esc(e.line_no) + (extra ? ' · ' + esc(extra) : '') + '</summary>' +
+        '<div class="ctx">' + esc(e.context) + '</div>' +
+        '<div class="ctx">run_id: ' + esc(e.run_id) + ' · value_real: ' + esc(e.value_real) + '</div>';
+      return det;
+    };
+    for (const e of j.direct) box.appendChild(mk(e));
+    box.innerHTML += '<h3>派生匹配（' + j.derived.length + '）</h3>';
+    for (const m of j.derived){
+      const det = document.createElement('details');
+      det.innerHTML = '<summary class="mono">' + esc(m.method) + '：' + esc(m.a.value_text) + ' ×? ' + esc(m.b.value_text) + '</summary>' +
+        '<div class="ctx">A: ' + esc(m.a.file_path) + ':' + esc(m.a.line_no) + ' — ' + esc(m.a.context) + '</div>' +
+        '<div class="ctx">B: ' + esc(m.b.file_path) + ':' + esc(m.b.line_no) + ' — ' + esc(m.b.context) + '</div>';
+      box.appendChild(det);
+    }
+  } catch(e){ err(String(e)); }
+}
+
+loadAudits();
+</script>
+</body>
+</html>

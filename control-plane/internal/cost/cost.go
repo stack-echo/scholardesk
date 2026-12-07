@@ -107,10 +107,12 @@ func (l *Ledger) ClearUsage(ctx context.Context, taskID string) error {
 
 // 模型单价（微美元/百万 token，整数运算——§2.2：金额/token 用整数）。
 // 静态表足够当前用；调价改这里。来源：各厂商公开定价页。
+// ⚠️ 单位曾是 1000 倍错误：$0.27/1M = 270,000 微美元/1M，原表写 270——
+// 每次调用计价都少了三个数量级，小调用直接截断成 0（W7 面板暴露）。
 var pricePerMillion = map[string][2]int64{ // model -> [input, output] micro-USD per 1M tokens
-	"deepseek-chat":     {270, 1100},
-	"deepseek-reasoner": {550, 2190},
-	"qwen-max":          {1600, 6400},
+	"deepseek-chat":     {270_000, 1_100_000},
+	"deepseek-reasoner": {550_000, 2_190_000},
+	"qwen-max":          {1_600_000, 6_400_000},
 }
 
 // PriceMicro 计算一次调用的价格（微美元）。未知模型按 0 计并留给对账发现。
