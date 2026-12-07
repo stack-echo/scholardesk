@@ -44,11 +44,20 @@ integrations:
     data_level_max: L1   # 自托管本地服务
     note: "参考文献抽取（F2/F6）；仓库地址与协议待核"
   - name: paperbanana
-    kind: api
-    status: trial
+    kind: cli
+    status: enabled   # W5 试用通过（generate 路线），笔记 docs/competitive/trial-paperbanana.md
     scene: draw
-    data_level_max: L0   # 外部 API，只收脱敏方法描述
-    note: "画图集成（W5），Apache-2.0"
+    data_level_max: L0   # 外部图像/VLM API（经 MaaS），只收脱敏方法描述/公开数据
+    # 试用笔记 docs/competitive/trial-paperbanana.md：plot 路线 qwen3-vl-plus 下
+    # 不可靠（0/3，代码生成 bug），只启用 generate（文生图）路线
+    command: "paperbanana generate --input \"{input}\" --caption \"{caption}\" --vlm-provider openai --vlm-model qwen3-vl-plus --image-provider openai_imagen --image-model qwen-image-3.0-pro --iterations {iterations} --output \"{output}\""
+    env:
+      OPENAI_API_KEY: "${QWEN_API_KEY}"
+      OPENAI_BASE_URL: "https://maas.qianwenaiapi.com/compatible-mode/v1"
+      OPENAI_VLM_MODEL: "qwen3-vl-plus"
+      OPENAI_IMAGE_MODEL: "qwen-image-3.0-pro"
+    timeout_sec: 1200   # planner+stylist VLM + iterations×(生图+critic)
+    note: "F5 画图（W5），llmsresearch/paperbanana 0.3.0，MIT 许可证（原 yaml 误写 Apache-2.0，已修正）"
   - name: refchecker
     kind: cli
     status: trial

@@ -141,10 +141,16 @@ class CLIIntegration(Integration):
     async def call(self, tool: str, args: dict[str, Any]) -> str:
         argv = self.render(args)
         timeout = float(self.entry.get("timeout_sec", DEFAULT_CLI_TIMEOUT_SEC))
+        # 注册表 env 注入（如 paperbanana 的 OPENAI_* 供应商配置）；
+        # 值支持 ${VAR} 引用 worker 环境变量——密钥不落 yaml（§8）
+        env = dict(os.environ)
+        for k, v in self.entry.get("env", {}).items():
+            env[k] = os.path.expandvars(str(v))
         proc = await asyncio.create_subprocess_exec(
             *argv,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            env=env,
         )
         try:
             out, err = await asyncio.wait_for(proc.communicate(), timeout)

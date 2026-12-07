@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import tempfile
 import time
 import uuid
@@ -581,8 +582,71 @@ async def run_trace_scan(
     )
 
 
-# ---- F4 场景：溯源归属（issue #27，ADR-006：worker scene，LLM 只做归属判断） ----
+# ---- F5 场景：画图（issue #29，generate 文生图路线；plot 路线试用失败暂缓启用） ----
 
+
+async def run_draw_diagram(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """从方法描述生成学术架构图（paperbanana generate，经统一接入层，L0 脱敏纪律）。
+
+    args: input（方法描述文件路径）、caption（图注/意图）、output（输出路径）、
+    iterations（默认 2）、data_level（默认 L0——外部图像 API，只收脱敏描述）。
+    """
+    input_path = task.args["input"]
+    caption = task.args["caption"]
+    output = task.args["output"]
+    iterations = str(int(task.args.get("iterations", "2")))
+    data_level = task.args.get("data_level", "L0")
+    # worker cwd 是 agent-plane/，任务里的相对路径锚到仓库根——否则 CLI 找不到文件
+    input_path = str(Path(input_path).resolve())
+    output = str(Path(output).resolve())
+    for field, value in (
+        ("input", input_path),
+        ("caption", caption),
+        ("output", output),
+    ):
+        if '"' in value:
+            raise RuntimeError(f"draw/diagram: {field} 含双引号，命令模板无法安全渲染")
+
+    sink.progress(f"生成架构图（{iterations} 轮迭代）", 30)
+    await hub.invoke(
+        "paperbanana",
+        "generate",
+        {
+            "input": input_path,
+            "caption": caption,
+            "output": output,
+            "iterations": iterations,
+        },
+        sink,
+        data_level=data_level,
+    )
+    # paperbanana 的 --output 实参实际落在 <output 父目录>/run_*/final_output.png（实测），
+    # 取最新 run 目录的 final_output 复制到请求路径
+    out_path = Path(output)
+    if not out_path.exists():
+        parent = out_path.parent
+        runs = sorted(parent.glob("run_*"), key=lambda p: p.stat().st_mtime)
+        final = next(
+            (
+                r / "final_output.png"
+                for r in reversed(runs)
+                if (r / "final_output.png").exists()
+            ),
+            None,
+        )
+        if final is None:
+            raise RuntimeError(f"paperbanana 未产出文件：{output}")
+        shutil.copy2(final, out_path)
+    sink.progress("架构图生成完成", 90)
+    return json.dumps(
+        {"output": output, "size_bytes": Path(output).stat().st_size},
+        ensure_ascii=False,
+    )
+
+
+# ---- F4 场景：溯源归属（issue #27，ADR-006：worker scene，LLM 只做归属判断） ----
 TRACE_JUDGE_SYSTEM = """你是溯源归属裁判。给定一个目标数字和若干候选来源（实验日志行的定位与上下文），判断哪个候选最可能是该数字的真实出处。
 候选有两种形态：直接命中（日志中存在该数值）；派生匹配（标注"派生匹配"，目标值等于所示算式的结果，需判断算式是否在语义上成立——如"总数 × 分割比例 = 子集数"）。
 注意草稿数字常有舍入：整数的真值允许 ±0.5（如 459 可来自 458.8），百分数允许末位 ±0.5。判断语义合理性优先于算术绝对精确。
@@ -750,7 +814,7 @@ async def run_scene(
     audit: audit_pb2_grpc.AuditServiceStub,
     token: str,
 ) -> str:
-    """场景路由。W3：lit-workflow/search + parse/pdf + qa/ask；W4：memory/* + sync/*；W5：trace/*。"""
+    """场景路由。W3：lit-workflow/search + parse/pdf + qa/ask；W4：memory/* + sync/*；W5：trace/* + draw/diagram。"""
     if task.scene == "lit-workflow" and task.action == "search":
         return await run_lit_search(task, hub, sink)
     if task.scene == "parse" and task.action == "pdf":
@@ -767,6 +831,8 @@ async def run_scene(
         return await run_trace_scan(task, hub, sink)
     if task.scene == "trace" and task.action == "attribute":
         return await run_trace_attribute(task, hub, sink, audit, token)
+    if task.scene == "draw" and task.action == "diagram":
+        return await run_draw_diagram(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 

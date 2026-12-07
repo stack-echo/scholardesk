@@ -13,6 +13,11 @@ if mode == "ok":
 elif mode == "fail":
     print("boom: simulated parse failure", file=sys.stderr)
     sys.exit(3)
+elif mode == "env":
+    # 回显指定环境变量（测试注册表 env 注入）
+    import os
+
+    print(" ".join(f"{k}={os.environ.get(k, '<missing>')}" for k in sys.argv[2:]))
 elif mode == "sleep":
     time.sleep(30)
 elif mode == "parse":

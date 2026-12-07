@@ -5,9 +5,10 @@
 
 ## 当前状态（2026-12-06）
 
-- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜**W5 进行中 3/4：#26 ✅ #27 ✅ #28 ✅**
-- **下一个任务**：**W5 #29 F5 PaperBanana** → #30 W6 对账准备
+- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜**W5 ✅（#26 #27 #28 #29 全清）**
+- **下一个任务**：**W6 #30 对账**（判据② 越权注入 + 判据④ 平台 vs skill 对照实验；evals/criteria/ 冻结脚本直接复用）
 - **判据③ 已达标**：trace-bench core 7/7 + judge 3/3（evals/criteria/trace_bench.py，10 题全来自 KGC-CLIP 真实事故；ADR-006 已修订：派生匹配只留乘积族，勿改回和/差）
+- **F5 PaperBanana**：generate 路线 enabled（VLM=qwen3-vl-plus、图像=qwen-image-3.0-pro，经千问 MaaS）；plot 路线禁用（试用笔记有失败记录）；⚠️ provider 补丁在 uv tool 环境内，**`uv tool` 重装/升级 paperbanana 后必须重新打 URL 回退补丁**（site-packages/openai_imagen.py，补丁内容见试用笔记）
 - **judge 状态**：✅ qwen-max 就位——端点是千问 MaaS（`https://maas.qianwenaiapi.com/compatible-mode/v1`，可用 QWEN_BASE_URL 覆盖），不是 dashscope 直连；LitQA2 重判 6/7 与顶班裁判逐题一致
 - **判据脚本纪律**：evals/criteria/ 已冻结（2026-12-06），结果不好看也不许改脚本，要改开 ADR；W6 对账（#30）直接复用
 - **evals 环境**：`evals/.venv`（evalscope + datasets），OmniDocBench 跑法见 evals/run_omnidoc_bench.py 头注释

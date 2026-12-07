@@ -223,3 +223,25 @@ def test_cli_health_check_binary_lookup():
     bad = CLIIntegration({"name": "y", "command": "definitely-not-a-binary-xyz parse"})
     assert run(ok.health_check()) is True
     assert run(bad.health_check()) is False
+
+
+def test_cli_env_injection_with_var_expansion(tmp_path, monkeypatch):
+    """注册表 env 注入子进程环境，${VAR} 从 worker 环境展开——密钥不落 yaml。"""
+    monkeypatch.setenv("PB_TEST_KEY", "secret-value-123")
+    entries = (
+        "  - name: env-cli\n"
+        "    kind: cli\n"
+        "    status: enabled\n"
+        f'    command: "{sys.executable} {FAKE_CLI} env PB_TEST_KEY PB_STATIC"\n'
+        "    env:\n"
+        '      PB_TEST_KEY: "${PB_TEST_KEY}"\n'
+        '      PB_STATIC: "static-value"\n'
+    )
+
+    async def main():
+        hub = make_hub(tmp_path, entries)
+        sink = EventSink("t", "tr")
+        res = await hub.invoke("env-cli", "gen", {}, sink)
+        assert "secret-value-123" in res.text and "static-value" in res.text
+
+    run(main())
