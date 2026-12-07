@@ -23,9 +23,9 @@
 
 ## Go 侧（差异化弹药）
 
-- mcp-go：https://github.com/mark3labs/mcp-go — 用 Go 写 MCP server；控制面可以把"治理事件"也暴露为 MCP 工具，面试可讲
+- mcp-go：https://github.com/mark3labs/mcp-go — 用 Go 写 MCP server；控制面可以把"治理事件"也暴露为 MCP 工具，演示可讲
 
-## 面试弹药提炼
+## 展示弹药提炼
 
 - MCP vs Function Calling：FC 是模型 API 的一次性调用约定；MCP 是带生命周期/发现机制/传输层的协议（工具描述即提示工程，写在 description 里）
 - stdio vs SSE/HTTP 传输的取舍：本地零配置 vs 远程可鉴权

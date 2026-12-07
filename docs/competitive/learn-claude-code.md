@@ -16,7 +16,7 @@ Harness = Tools + Knowledge + Observation + Action Interfaces + Permissions
 
 对"提示词水管工"的批判很锋利：把 LLM 调用用 if-else 和节点图串起来不是 agent，是"有着宏大妄想的 shell 脚本"、GOFAI 的现代还魂。**Claude Code 的优雅在于它没做的事**——不替模型做判断，给模型工具/知识/上下文管理/权限边界，然后让开。
 
-**对本项目的意义**：这正是 ScholarDesk 的立身之本——我们就是 harness 工程（且比教学仓库多一层 Go 治理面）。面试话术可直接引这条线："我精读过 harness 的从零实现，所以清楚 Deep Agents 每个抽象在解决什么问题"（方案弹药库 #3 的素材）。
+**对本项目的意义**：这正是 ScholarDesk 的立身之本——我们就是 harness 工程（且比教学仓库多一层 Go 治理面）。演示话术可直接引这条线："我精读过 harness 的从零实现，所以清楚 Deep Agents 每个抽象在解决什么问题"（方案弹药库 #3 的素材）。
 
 ## 2. 17 章机制地图
 
@@ -96,7 +96,7 @@ TodoWrite 是 Agent 自己的执行清单（进程内）；Task System 是可认
 | s16 workflow | LangGraph 确定性流水线 + 持久缓存 | journal 稳定 key 设计直接借鉴 |
 | s17 goal loop | evals 的 LLM-as-judge | 判断器独立；v1.3 升级为异家模型 |
 
-**面试可用的一句话**："learn-claude-code 把 harness 拆成 17 个机制逐个讲透，但它自己也承认 cron/权限在会话内的天花板——我的工作台就是把这些机制放进一个常驻 Go 控制面，加上它们没有的治理层。"
+**演示可用的一句话**："learn-claude-code 把 harness 拆成 17 个机制逐个讲透，但它自己也承认 cron/权限在会话内的天花板——我的工作台就是把这些机制放进一个常驻 Go 控制面，加上它们没有的治理层。"
 
 ## 5. 遗留问题（不阻塞）
 

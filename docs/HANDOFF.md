@@ -7,7 +7,7 @@
 
 - **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜W5 ✅｜**W6 对账完成：四判据全部达标，平台形态成立**（evals/reports/w6-criteria-2026-12-07.md）
 - **下一个任务**：**W7**（只读 Web 面板 + F10 记忆治理候选；判据④脚本护栏 issue #46 待 ADR）
-- **W6 检查点裁定**：F7 维持砍项；后端强化包按预注册条件（春招反馈）评估
+- **W6 检查点裁定**：F7 维持砍项；后端强化包按预注册条件（外部反馈）评估
 - **判据④ 假达标事故已修复**：`_load_paper_levels` 合并语义（声明源 + workspace 覆盖），回归测试在 test_qa.py
 - **判据③ 已达标**：trace-bench core 7/7 + judge 3/3（evals/criteria/trace_bench.py，10 题全来自 KGC-CLIP 真实事故；ADR-006 已修订：派生匹配只留乘积族，勿改回和/差）
 - **F5 PaperBanana**：generate 路线 enabled（VLM=qwen3-vl-plus、图像=qwen-image-3.0-pro，经千问 MaaS）；plot 路线禁用（试用笔记有失败记录）；⚠️ provider 补丁在 uv tool 环境内，**`uv tool` 重装/升级 paperbanana 后必须重新打 URL 回退补丁**（site-packages/openai_imagen.py，补丁内容见试用笔记）
@@ -63,3 +63,9 @@
 
 - 本文件 + devlog + ADR + issues = 完整上下文，不依赖任何会话记录
 - 每次收工：更新"当前状态"一节 → commit → push。这三步就是交接动作的全部
+
+## 对外口径纪律（2026-12-07 起）
+
+仓库所有提交文件**不得出现求职导向表述**（已由用户明确要求并全仓清洗过一次）。
+统一口径：演示/展示/对外材料/外部反馈/对外定稿。新增文档、devlog、ADR、报告、
+issue 标题与正文、commit message 全部遵守；"任务投递"等技术语义不受此限。

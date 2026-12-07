@@ -24,7 +24,7 @@
 - `blazickjp/arxiv-mcp-server`（3.3K，Apache-2.0）
 - `54yyyu/zotero-mcp`（6.1K，MIT）
 
-## 面试考点
+## 演示考点
 
 1. MCP 和 Function Calling 的关系：Function Calling 是模型能力（输出结构化调用意图），MCP 是工具供给协议（标准化工具的发现、描述、调用）——一个在模型侧，一个在供给侧；
 2. 为什么 MCP 比"每家自定义插件格式"好：写一次 server，所有兼容客户端可用（我们自己的 Deep Agents、Claude Code、DSH 都能接）——可移植性本身就是叙事；
