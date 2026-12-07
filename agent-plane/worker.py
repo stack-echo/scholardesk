@@ -334,17 +334,21 @@ def is_refusal(answer: str) -> bool:
 
 
 def _load_paper_levels(papers_dir: Path) -> dict[str, str]:
-    # workspace 内的覆盖优先（私有新增论文本地登记）；仓库根的是声明源（可提交，
-    # stem 本身不敏感）。YAML 会把 1706.03762 这类 stem 解析成浮点键——必须归一成
-    # 字符串，否则查表永远落空、默认 L1，L0 论文全被误过滤（实测踩坑）
+    # 合并两份登记表：仓库根是声明源（可提交），workspace 内的本地覆盖优先
+    # （私有新增论文登记）。YAML 会把 1706.03762 这类 stem 解析成浮点键——必须
+    # 归一成字符串，否则查表永远落空、默认 L1，L0 论文全被误过滤（实测踩坑）。
+    # ⚠️ 曾是 return-on-first-exists：workspace levels.yaml 一出现，声明源就被
+    # 整个短路，5 篇 L0 经典论文静默降级 L1 → QA 全部无证据拒答（2026-12-07
+    # 判据④ 对账抓出：平台侧 0 token 的假达标）。
+    merged: dict[str, str] = {}
     for candidate in (
-        papers_dir / "levels.yaml",
         REGISTRY_PATH.parent / "paper_levels.yaml",
+        papers_dir / "levels.yaml",  # 后读覆盖声明源
     ):
         if candidate.exists():
             raw = yaml.safe_load(candidate.read_text()).get("levels", {})
-            return {str(k): str(v) for k, v in raw.items()}
-    return {}
+            merged.update({str(k): str(v) for k, v in raw.items()})
+    return merged
 
 
 def _default_retriever() -> Retriever:

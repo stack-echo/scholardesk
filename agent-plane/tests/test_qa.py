@@ -165,3 +165,26 @@ def test_qa_default_l1_denied_by_api_gate(env):
             await run_qa_ask(task, hub, sink)
 
     asyncio.run(main())
+
+
+def test_paper_levels_merge_workspace_overrides_repo(tmp_path, monkeypatch):
+    """声明源（repo paper_levels.yaml）与本地覆盖（workspace levels.yaml）合并：
+    后者 wins，但绝不能短路前者——2026-12-07 判据④ 假达标事故的回归保护。"""
+    import worker
+
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir()
+    (repo_dir / "integrations.yaml").write_text("integrations: []\n")
+    (repo_dir / "paper_levels.yaml").write_text(
+        "levels:\n  1706.03762: L0\n  1810.04805: L0\n"
+    )
+    monkeypatch.setattr(worker, "REGISTRY_PATH", repo_dir / "integrations.yaml")
+
+    papers = tmp_path / "papers"
+    papers.mkdir()
+    (papers / "levels.yaml").write_text("levels:\n  1706.03762: L2\n  my-draft: L1\n")
+
+    merged = worker._load_paper_levels(papers)
+    assert merged["1706.03762"] == "L2"  # workspace 覆盖声明源
+    assert merged["1810.04805"] == "L0"  # 声明源不被短路（原 bug：整个丢失）
+    assert merged["my-draft"] == "L1"

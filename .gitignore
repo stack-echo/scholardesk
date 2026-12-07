@@ -43,3 +43,4 @@ evals/omnidoc/
 evals/litqa2/questions.jsonl
 evals/litqa2/answers.jsonl
 evals/litqa2/judge.jsonl
+dump.rdb
