@@ -1,0 +1,11 @@
+{"version": 2, "width": 100, "height": 28, "timestamp": 1796632073, "idle_time_limit": 4.0, "env": {"SHELL": "/bin/bash", "TERM": "dumb"}}
+[0.009495, "o", "\r\n\u001b[1;36m▸ ScholarDesk E2E 演示 · 提交论文工作包 → 带数字溯源的报告\u001b[0m\r\n"]
+[2.524443, "o", "\r\n\u001b[1;36m▸ ① 溯源扫描：实验日志数字条目入库（幂等，重复扫描自动跳过）\u001b[0m\r\n"]
+[6.298014, "o", "  → scan DONE（137272 条索引）\r\n"]
+[7.803839, "o", "\r\n\u001b[1;36m▸ ② 溯源检索：论文里的 86.57% 出自哪行日志？\u001b[0m\r\n"]
+[9.867669, "o", "（已按 tracelib 语义归一：86.57 → 0.8656999999999999）\r\n\r\n直查命中 448 条：\r\n  eval_ablation_arms.log:101  86.57%\r\n    └ checkpoints/ablation_arms/resnet_wo_classification_80.pth Q417clean  G417/graph         66.19%   66.\r\n  eval_ablation_v2.log:51  86.57%\r\n    └ checkpoints/ablation_v2/wo_text_seed42.pth   Q417clean  G2294/graph        85.13%   85.13%   86.57% \r\n  eval_ablation_v2.log:91  86.57%\r\n"]
+[12.880607, "o", "\r\n\u001b[1;36m▸ ③ 记忆：写入一条结论 → 跨会话召回（索引从磁盘现建）\u001b[0m\r\n"]
+[22.480454, "o", "  → 召回 2 条：# demo\r\n\r\n## 2026-12-07 16:28 · demo\r\n\r\nGIF 演示日：判据④ 实测 token 降 9\r\n"]
+[24.489637, "o", "\r\n\u001b[1;36m▸ ④ 治理收尾：成本台账（每次 LLM 调用按定价表结算）\u001b[0m\r\n"]
+[26.024975, "o", "  → 347 次调用，404553+16117 tokens，$0.1259\r\n"]
+[28.036616, "o", "\r\n\u001b[1;36m▸ ✔ 全部完成 · 面板：http://127.0.0.1:8080/panel/\u001b[0m\r\n"]
