@@ -152,6 +152,30 @@ func serve() error {
 	}
 
 	httpAddr := fmt.Sprintf("127.0.0.1:%d", cfg.Server.HTTPPort)
+
+	// 任务超时回收（issue #48 ③）：worker 崩溃后任务卡非终态的兜底。
+	// 每 60s 扫一次，回收数 >0 才记日志——每次回收都对应一次真实事故
+	maxTaskMin := cfg.Agent.MaxTaskMinutes
+	if maxTaskMin <= 0 {
+		maxTaskMin = 30
+	}
+	go func() {
+		ticker := time.NewTicker(60 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if n, err := db.ReapStaleTasks(time.Duration(maxTaskMin) * time.Minute); err != nil {
+					slog.Error("reap stale tasks failed", "err", err)
+				} else if n > 0 {
+					slog.Warn("timeout reaper collected stale tasks", "count", n)
+				}
+			}
+		}
+	}()
+
 	slog.Info("gateway listening", "http", httpAddr, "grpc", grpcAddr)
 	return http.ListenAndServe(httpAddr,
 		gateway.Trace(gateway.Authz(cfg.JWTSecret(), db)(gateway.NewMuxWithDeps(deps))))

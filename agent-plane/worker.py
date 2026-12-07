@@ -55,6 +55,10 @@ STREAM = "rw:stream:tasks"  # 技术设计 §6.2 冻结
 GROUP = "agents"
 CONSUMER = "agent-plane-1"
 
+# issue #48 ②：单条 lifecycle 事件的 result_json 字节上限（消息总量对齐 64MB，
+# 单事件留一半余量给事件流本身）
+MAX_EVENT_RESULT_BYTES = 32 << 20
+
 REGISTRY_PATH = Path(__file__).resolve().parent.parent / "integrations.yaml"
 
 # arxiv-mcp 默认存储目录（可用环境变量覆盖）；下载的论文以 {id}.md 存放于此
@@ -121,6 +125,18 @@ class EventSink:
         )
 
     def lifecycle(self, state: str, detail: str, result_json: str = "") -> None:
+        # issue #48 ②：单条 lifecycle 事件的字节上限（grpc 双侧 64MB 对齐）。
+        # 超限换截断标记对象（合法 JSON + 原始字节数 + 预览）——eventsrv 的产物
+        # 登记拿不到 papers/entries 就安静跳过，不再撑爆消息杀死 worker
+        if result_json and len(result_json.encode("utf-8")) > MAX_EVENT_RESULT_BYTES:
+            result_json = json.dumps(
+                {
+                    "__truncated__": True,
+                    "original_bytes": len(result_json.encode("utf-8")),
+                    "preview": result_json[:4096],
+                },
+                ensure_ascii=False,
+            )
         self._add(
             "lifecycle",
             event_pb2.TaskLifecycleEvent(
@@ -710,6 +726,24 @@ TRACE_JUDGE_SYSTEM = """你是溯源归属裁判。给定一个目标数字和�
 只依据候选的上下文判断，不要编造候选中不存在的信息。"""
 
 MAX_ATTRIBUTE_NUMBERS = 200  # 单草稿归属判断的数字上限（结果表的数字量级）
+MAX_RESULT_SOURCES = 25  # issue #48 ①：结果有界——ambiguous 候选截断 top-N
+# （rank_candidates 已排序，截断保留的是最相关的）
+
+
+def bounded_attributions(attributions: list[tracelib.Attribution]) -> list[dict]:
+    """attributions → 有界 result dicts：ambiguous 候选截断到 top-N。
+
+    issue #48 ①：索引膨胀时 ambiguous 保留全部候选导致 result_json 184MB 撑爆
+    gRPC 64MB 上限、杀死 worker。归属判断用全量候选（内部），结果输出有界。
+    """
+    out = []
+    for a in attributions:
+        d = a.to_dict()
+        if len(d["sources"]) > MAX_RESULT_SOURCES:
+            d["sources_truncated"] = len(d["sources"])
+            d["sources"] = d["sources"][:MAX_RESULT_SOURCES]
+        out.append(d)
+    return out
 
 
 def _match_to_dict(m: audit_pb2.TraceMatch) -> dict:
@@ -853,7 +887,7 @@ async def run_trace_attribute(
     )
     return json.dumps(
         {
-            "attributions": [a.to_dict() for a in attributions],
+            "attributions": bounded_attributions(attributions),
             "total": len(attributions),
             **stats,
             "llm_judgments": len(verdict_cache),
@@ -960,14 +994,28 @@ async def main() -> None:
                             sink.lifecycle(
                                 "DONE", f"{len(result)} bytes result", result
                             )
-                        except Exception as e:
+                        except (
+                            Exception
+                        ) as e:  # issue #48 ③：兜底就是故意全捕，进程活着优先
                             logger.exception("task %s failed", task.task_id)
                             task_span.set_attribute("error", True)
                             sink.lifecycle("FAILED", str(e)[:200])
-                    received = await sink.flush(stub, token)
-                    logger.info(
-                        "task %s: %d events acknowledged", task.task_id, received
-                    )
+                    # issue #48 ③：flush 失败不得杀死 worker—— RESOURCE_EXHAUSTED
+                    # 等异常曾经让进程整个死亡、任务卡非终态、消息重投形成崩溃循环。
+                    # 记录错误后照常 ACK：该任务的事件记为丢失，进程活着服务下一个
+                    try:
+                        received = await sink.flush(stub, token)
+                        logger.info(
+                            "task %s: %d events acknowledged", task.task_id, received
+                        )
+                    except Exception as e:  # noqa: BLE001  # issue #48 ③：兜底就是故意全捕，进程活着优先
+                        logger.error(
+                            "task %s: event flush failed (%d events lost): %s",
+                            task.task_id,
+                            len(sink.events),
+                            e,
+                        )
+                        sink.events.clear()
                     await r.xack(STREAM, GROUP, msg_id)  # ACK 在上报之后
     finally:
         await hub.close()

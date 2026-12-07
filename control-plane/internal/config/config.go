@@ -37,6 +37,10 @@ type Config struct {
 		DebounceMs int      `yaml:"debounce_ms"` // 静默窗口，默认 800ms
 		Exts       []string `yaml:"exts"`        // 空 = 不过滤
 	} `yaml:"watchdog"`
+	Agent struct {
+		Model          string `yaml:"model"`
+		MaxTaskMinutes int    `yaml:"max_task_minutes"` // issue #48 ③：超时回收阈值
+	} `yaml:"agent"`
 
 	jwtSecret string
 	tokenTTL  time.Duration

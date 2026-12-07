@@ -127,9 +127,22 @@ func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
 			slog.Error("save task result failed", "task_id", ev.TaskId, "err", err)
 		}
 	}
-	// 产物登记：lit-workflow 的 result_json 约定为 {"papers": [...]}
+	// 产物登记：lit-workflow 的 result_json 约定为 {"papers": [...]}，
+	// trace/scan 的约定为 {"entries": [...]}。soak 实测（2026-12-07）：memory/write
+	// 的结果也有 "entries" 键但类型是数字——强类型 Unmarshal 整批失败刷错误日志。
+	// 先用宽松预检（键存在且类型是数组）再强类型解析：非本场景的结果安静跳过，
+	// 类型冲突和真损坏分开——前者是常态不是事故。
 	if lc.ResultJson == "" || lc.State != "DONE" {
 		return
+	}
+	var probe map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(lc.ResultJson), &probe); err != nil {
+		slog.Error("parse result_json failed", "task_id", ev.TaskId, "err", err)
+		return
+	}
+	hasArray := func(key string) bool {
+		raw, ok := probe[key]
+		return ok && len(raw) > 0 && raw[0] == '['
 	}
 	var result struct {
 		Papers []struct {
@@ -149,9 +162,11 @@ func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
 			Context   string  `json:"context"`
 		} `json:"entries"`
 	}
-	if err := json.Unmarshal([]byte(lc.ResultJson), &result); err != nil {
-		slog.Error("parse result_json failed", "task_id", ev.TaskId, "err", err)
-		return
+	if hasArray("papers") || hasArray("entries") {
+		if err := json.Unmarshal([]byte(lc.ResultJson), &result); err != nil {
+			slog.Error("parse product result_json failed", "task_id", ev.TaskId, "err", err)
+			return
+		}
 	}
 	for _, p := range result.Papers {
 		if err := s.store.InsertPaper(&store.Paper{

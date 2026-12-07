@@ -303,3 +303,37 @@ func TestInsertTraceEntriesIdempotent(t *testing.T) {
 		t.Fatalf("new entry must insert, got inserted=%d", ins3)
 	}
 }
+
+func TestReapStaleTasks(t *testing.T) {
+	// issue #48 ③：超龄 PENDING/RUNNING 任务被回收为 FAILED，终态任务不动
+	db := openTmp(t)
+	stale := &Task{TaskID: "stale", Scene: "trace", Action: "scan", ArgsJSON: "{}"}
+	fresh := &Task{TaskID: "fresh", Scene: "trace", Action: "scan", ArgsJSON: "{}"}
+	if err := db.InsertTask(stale); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.InsertTask(fresh); err != nil {
+		t.Fatal(err)
+	}
+	// 人为制造超龄：直接改 created_at 到一小时前
+	if _, err := db.db.Exec(
+		`UPDATE tasks SET created_at=? WHERE task_id='stale'`,
+		time.Now().Add(-time.Hour).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	n, err := db.ReapStaleTasks(30 * time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("want 1 reaped, got %d", n)
+	}
+	staleTask, _ := db.GetTask("stale")
+	if staleTask.State != "FAILED" {
+		t.Fatalf("stale task want FAILED, got %s", staleTask.State)
+	}
+	freshTask, _ := db.GetTask("fresh")
+	if freshTask.State != "PENDING" {
+		t.Fatalf("fresh task must stay PENDING, got %s", freshTask.State)
+	}
+}

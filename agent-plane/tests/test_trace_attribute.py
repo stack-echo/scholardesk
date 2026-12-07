@@ -2,6 +2,7 @@
 LLM 只在多候选时出现——用 fake judge 计数断言"唯一命中零 LLM"。"""
 
 import asyncio
+import json
 import sys
 from pathlib import Path
 
@@ -231,3 +232,68 @@ def test_context_terms_extraction():
     assert "kgc-clip" in terms and "degraded" in terms and "benchmark" in terms
     assert "the" not in terms and "on" not in terms
     assert not any(t.isdigit() for t in terms)
+
+
+def test_bounded_attributions_truncates_ambiguous():
+    """issue #48 ①：ambiguous 候选超 MAX_RESULT_SOURCES 截断并带计数标记。"""
+    from tracelib import Attribution
+    from worker import MAX_RESULT_SOURCES, bounded_attributions
+
+    many_sources = [
+        {
+            "file_path": f"log{i}.txt",
+            "line_no": i,
+            "value_text": "1",
+            "value_real": 1.0,
+            "context": "",
+            "run_id": "r",
+            "task_id": "t",
+        }
+        for i in range(MAX_RESULT_SOURCES + 10)
+    ]
+    att = Attribution(
+        value_text="1",
+        value_real=1.0,
+        draft_line=1,
+        status="ambiguous",
+        method="widened",
+        sources=many_sources,
+        confidence=0,
+        reason="multi",
+    )
+    out = bounded_attributions([att])
+    assert len(out[0]["sources"]) == MAX_RESULT_SOURCES
+    assert out[0]["sources_truncated"] == MAX_RESULT_SOURCES + 10
+
+    few = Attribution(
+        value_text="2",
+        value_real=2.0,
+        draft_line=2,
+        status="attributed",
+        method="tight",
+        sources=many_sources[:1],
+        confidence=1,
+        reason="",
+    )
+    out2 = bounded_attributions([few])
+    assert "sources_truncated" not in out2[0]
+
+
+def test_lifecycle_truncates_huge_result():
+    """issue #48 ②：result_json 超字节上限换截断标记对象（合法 JSON）。"""
+    from worker import MAX_EVENT_RESULT_BYTES, EventSink
+
+    sink = EventSink("t", "tr")
+    huge = "x" * (MAX_EVENT_RESULT_BYTES + 100)
+    sink.lifecycle("DONE", "big", huge)
+    ev = sink.events[0].lifecycle
+    parsed = json.loads(ev.result_json)
+    assert parsed["__truncated__"] is True
+    assert parsed["original_bytes"] == len(huge.encode("utf-8"))
+    assert len(ev.result_json.encode("utf-8")) < MAX_EVENT_RESULT_BYTES + 5000
+
+    # 小结果原样保留（不触发截断）
+    sink2 = EventSink("t", "tr")
+    small = json.dumps({"a": 1})
+    sink2.lifecycle("DONE", "ok", small)
+    assert json.loads(sink2.events[0].lifecycle.result_json) == {"a": 1}

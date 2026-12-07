@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/oklog/ulid/v2"
@@ -78,6 +79,8 @@ func (d *Deps) handleSubmitTask(w http.ResponseWriter, r *http.Request) {
 	if err := d.Store.InsertTask(&store.Task{
 		TaskID: taskID, Scene: body.Scene, Action: body.Action, ArgsJSON: string(argsJSON),
 	}); err != nil {
+		// issue #36：soak 抓出的瞬时 500——不写日志的 500 无法诊断，补上
+		slog.Error("insert task failed", "task_id", taskID, "err", err)
 		writeError(w, http.StatusInternalServerError, 50000, "insert task failed", TraceIDFrom(r))
 		return
 	}

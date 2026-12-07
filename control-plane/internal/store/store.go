@@ -32,7 +32,10 @@ func Open(path string) (*DB, error) {
 			return nil, fmt.Errorf("mkdir db dir: %w", err)
 		}
 	}
-	db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
+	// busy_timeout(5000)：WAL 单写者下并发写竞争时等待 5s 而不是立即 SQLITE_BUSY。
+	// soak 实测（issue #36）：30s 任务节奏下 gateway InsertTask 撞上事件流写入，
+	// 直接 500 "insert task failed"——瞬时竞争不是事故，是缺等待配置
+	db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
@@ -151,6 +154,21 @@ func (d *DB) MarkRunning(taskID string) error {
 	_, err := d.db.Exec(
 		`UPDATE tasks SET state='RUNNING' WHERE task_id=? AND state='PENDING'`, taskID)
 	return err
+}
+
+// ReapStaleTasks 超时回收（issue #48 ③）：worker 崩溃/失联后任务卡 PENDING/RUNNING
+// 永久，清扫器定期把超龄任务置 FAILED，客户端不再无限等待。
+// 返回回收数（>0 时值得记日志——每次回收都对应一次真实事故）。
+func (d *DB) ReapStaleTasks(maxAge time.Duration) (int64, error) {
+	cutoff := time.Now().Add(-maxAge).Unix()
+	res, err := d.db.Exec(
+		`UPDATE tasks SET state='FAILED', detail='timeout reaper: exceeded max_task_minutes', finished_at=?
+		 WHERE state IN ('PENDING','RUNNING') AND created_at < ?`,
+		time.Now().Unix(), cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // Audit 对应 audit_records 表（append-only，技术设计 §11：更新操作不存在）。
