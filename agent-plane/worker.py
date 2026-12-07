@@ -33,6 +33,7 @@ import yaml
 from opentelemetry import trace
 from rw.v1 import audit_pb2, audit_pb2_grpc, event_pb2, event_pb2_grpc, task_pb2
 
+import memory_hygiene
 import tracelib
 
 # 统一接入层（§10.3）：注册表/数据级校验/调用/审计/成本都在 integrations.py
@@ -515,6 +516,56 @@ async def run_memory_recall(
     )
 
 
+# ---- F10 场景：记忆治理（issue #42，ADR-005，确定性检测 + HITL 受控变更） ----
+
+
+async def run_memory_hygiene_scan(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """记忆卫生扫描：重复/过期/漂移三类确定性检测 → 提案报告落盘。
+
+    纯确定性场景，零 token、不过 hub——同 run_memory_write，没有外部调用就没有
+    §14 数据级出口。提案只是报告；执行走 memory/hygiene-apply（HITL）。
+    """
+    stale_days = int(
+        task.args.get("stale_days", str(memory_hygiene.DEFAULT_STALE_DAYS))
+    )
+    result = memory_hygiene.run_scan(WORKSPACE_MEMORY, stale_days=stale_days)
+    flags = result["review_flags"]
+    sink.progress(
+        f"扫描 {result['entries']} 条记忆：精确重复 {result['exact_duplicates']} 条，"
+        f"近似重复 {flags['near_duplicate']} / 过期 {flags['stale']} / 漂移 {flags['drift']}",
+        90,
+    )
+    return json.dumps(
+        {k: v for k, v in result.items() if k not in ("flags",)}, ensure_ascii=False
+    )
+
+
+async def run_memory_hygiene_apply(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """执行一条 remove_entry 提案。approved=true 才动手（HITL），操作进审计日志。"""
+    approved = task.args.get("approved", "false").lower() == "true"
+    proposal = {
+        "action": "remove_entry",
+        "file": task.args["file"],
+        "head": task.args["head"],
+        "reason": task.args.get("reason", ""),
+    }
+    if task.args.get("id"):
+        proposal["id"] = task.args["id"]
+
+    record = memory_hygiene.apply_proposal(
+        WORKSPACE_MEMORY, proposal, approved=approved
+    )
+    sink.progress(
+        f"提案{'已执行' if record['applied'] else '未执行'}：{record.get('reason', 'ok')}",
+        90,
+    )
+    return json.dumps(record, ensure_ascii=False)
+
+
 # ---- F8 场景：自动同步闭环（issue #24） ----
 
 
@@ -829,6 +880,10 @@ async def run_scene(
         return await run_memory_write(task, hub, sink)
     if task.scene == "memory" and task.action == "recall":
         return await run_memory_recall(task, hub, sink)
+    if task.scene == "memory" and task.action == "hygiene-scan":
+        return await run_memory_hygiene_scan(task, hub, sink)
+    if task.scene == "memory" and task.action == "hygiene-apply":
+        return await run_memory_hygiene_apply(task, hub, sink)
     if task.scene == "sync" and task.action == "file-changed":
         return await run_sync_file_changed(task, hub, sink)
     if task.scene == "trace" and task.action == "scan":
