@@ -106,7 +106,7 @@ func TestTraceEntriesRoundtrip(t *testing.T) {
 		{TaskID: "t1", RunID: "r1", FilePath: "exp/train.log", LineNo: 3, ValueText: "28.4", ValueReal: 28.4, Context: "bleu: 28.4"},
 		{TaskID: "t1", RunID: "r1", FilePath: "exp/train.log", LineNo: 4, ValueText: "87.5%", ValueReal: 0.875, Context: "acc 87.5%"},
 	}
-	if err := db.InsertTraceEntries(entries); err != nil {
+	if _, _, err := db.InsertTraceEntries(entries); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	// 按归一化值容差查：28.4 命中，28.5 不命中
@@ -132,7 +132,7 @@ func TestFindDerivedTraces(t *testing.T) {
 		{TaskID: "t1", RunID: "r1", FilePath: "a.log", LineNo: 2, ValueText: "0.281", ValueReal: 0.281},
 		{TaskID: "t1", RunID: "r2", FilePath: "b.log", LineNo: 1, ValueText: "0.100", ValueReal: 0.100},
 	}
-	if err := db.InsertTraceEntries(entries); err != nil {
+	if _, _, err := db.InsertTraceEntries(entries); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 
@@ -171,7 +171,7 @@ func TestFindDerivedTracesScale(t *testing.T) {
 		TraceEntry{TaskID: "t1", RunID: "big-run", FilePath: "a.log", LineNo: 1, ValueText: "417", ValueReal: 417},
 		TraceEntry{TaskID: "t1", RunID: "big-run", FilePath: "a.log", LineNo: 2, ValueText: "6", ValueReal: 6},
 	)
-	if err := db.InsertTraceEntries(entries); err != nil {
+	if _, _, err := db.InsertTraceEntries(entries); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	start := time.Now()
@@ -205,7 +205,7 @@ func TestFindDerivedTracesProductAndGate(t *testing.T) {
 		// 干扰项：非整数指标不应参与乘法（防巧合）
 		{TaskID: "t1", RunID: "r1", FilePath: "eval.log", LineNo: 9, ValueText: "0.835", ValueReal: 0.835, Context: "accuracy"},
 	}
-	if err := db.InsertTraceEntries(entries); err != nil {
+	if _, _, err := db.InsertTraceEntries(entries); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 
@@ -257,5 +257,49 @@ func TestFindDerivedTracesProductAndGate(t *testing.T) {
 		if m.Method == "derived-scale" || m.Method == "derived-product" {
 			t.Fatalf("non-integer operand must not multiply: %+v", m)
 		}
+	}
+}
+
+func TestInsertTraceEntriesIdempotent(t *testing.T) {
+	// issue #47：重复 trace/scan 不得膨胀索引——幂等键命中唯一索引被忽略，
+	// 且 新增/跳过 计数可观测
+	db := openTmp(t)
+	entries := []TraceEntry{
+		{TaskID: "t1", RunID: "r1", FilePath: "a.log", LineNo: 1,
+			ValueText: "92.4", ValueReal: 92.4, Context: "acc 92.4"},
+		{TaskID: "t1", RunID: "r1", FilePath: "a.log", LineNo: 2,
+			ValueText: "0.8657", ValueReal: 0.8657, Context: "top1"},
+	}
+	ins1, skip1, err := db.InsertTraceEntries(entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ins1 != 2 || skip1 != 0 {
+		t.Fatalf("first insert: want 2/0, got %d/%d", ins1, skip1)
+	}
+	// 第二次扫描同一批日志（新 task_id）：幂等键相同，全部跳过
+	entries[0].TaskID = "t2"
+	entries[1].TaskID = "t2"
+	ins2, skip2, err := db.InsertTraceEntries(entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ins2 != 0 || skip2 != 2 {
+		t.Fatalf("repeat insert must be idempotent: want 0/2, got %d/%d", ins2, skip2)
+	}
+	got, _ := db.FindTraceByValue(92.4, 1e-6)
+	if len(got) != 1 {
+		t.Fatalf("index must not grow on repeat scan, got %d rows", len(got))
+	}
+	// 同 run_id 下不同行的新数字仍应插入（幂等键不含 value_real 以外新行）
+	ins3, _, err := db.InsertTraceEntries([]TraceEntry{
+		{TaskID: "t3", RunID: "r1", FilePath: "a.log", LineNo: 5,
+			ValueText: "7", ValueReal: 7, Context: "seven"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ins3 != 1 {
+		t.Fatalf("new entry must insert, got inserted=%d", ins3)
 	}
 }

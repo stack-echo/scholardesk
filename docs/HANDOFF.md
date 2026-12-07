@@ -5,9 +5,10 @@
 
 ## 当前状态（2026-12-07）
 
-- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜W5 ✅｜W6 对账 ✅（四判据全过）｜**W7 进行中 3/N：#37 只读 Web 面板 ✅｜#42 F10 记忆治理 ✅｜#38 E2E 演示 ✅**
-- **下一个任务**：W7 候选——#33 溯源抽检｜#34 溯源打磨（含 #47 幂等）｜#36 长任务稳定性（含 #48 崩溃形态）｜#39 README｜#40 v1.0.0（顺序见排期）
-- **E2E 演示**：`scripts/e2e_demo.py`（`RW_TOKEN=$(...) python3 scripts/e2e_demo.py`，`--no-watchdog` 跳过 live 解析）；排练全绿：溯源 133/200 可溯源，QA 引证 2/2。排练前注意 #47：trace 索引无幂等，重复跑演示前先 `sqlite3 data/rw.db "DELETE FROM trace_entries"`（根修见 issue #47/#48）
+- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜W5 ✅｜W6 对账 ✅（四判据全过）｜**W7 进行中 4/N：#37 只读 Web 面板 ✅｜#42 F10 记忆治理 ✅｜#38 E2E 演示 ✅｜#34 溯源打磨 ✅（含 #47 幂等根修）**
+- **下一个任务**：W7 候选——#33 溯源抽检｜#36 长任务稳定性（含 #48 崩溃形态）｜#39 README｜#40 v1.0.0（顺序见排期）
+- **E2E 演示**：`scripts/e2e_demo.py`（`RW_TOKEN=$(...) python3 scripts/e2e_demo.py`，`--no-watchdog` 跳过 live 解析）；排练全绿：溯源 133/200 可溯源，QA 引证 2/2。**#47 已根修**（0005 迁移唯一索引 + INSERT OR IGNORE），重复跑演示不再需要手动清索引——同 run_id 重复扫描自动幂等跳过
+- **trace query CLI**：`scripts/trace_query.py <value> [--tol 1e-3]`（RW_TOKEN admin）；百分数直接输原值，多批次重复条目显示层已去重
 - **面板**：`http://127.0.0.1:8080/panel/`（静态壳公开，数据 API admin token 走 localStorage 注入）；新发现三个 bug 已修（cost_ledger 缺迁移 0004 / 定价表 1000 倍单位错 / token_usage 用集成名非 model id）
 - **判据③ 已达标**：trace-bench core 7/7 + judge 3/3（evals/criteria/trace_bench.py，10 题全来自 KGC-CLIP 真实事故；ADR-006 已修订：派生匹配只留乘积族，勿改回和/差）
 - **F5 PaperBanana**：generate 路线 enabled（VLM=qwen3-vl-plus、图像=qwen-image-3.0-pro，经千问 MaaS）；plot 路线禁用（试用笔记有失败记录）；⚠️ provider 补丁在 uv tool 环境内，**`uv tool` 重装/升级 paperbanana 后必须重新打 URL 回退补丁**（site-packages/openai_imagen.py，补丁内容见试用笔记）

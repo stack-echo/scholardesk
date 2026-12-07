@@ -64,7 +64,7 @@ func seed(t *testing.T, db *store.DB) {
 		{TaskID: "t1", RunID: "run-a", FilePath: "exp/train.log", LineNo: 2, ValueText: "0.281", ValueReal: 0.281, Context: "aux loss=0.281"},
 		{TaskID: "t1", RunID: "run-a", FilePath: "exp/eval.log", LineNo: 5, ValueText: "87.5%", ValueReal: 0.875, Context: "acc 87.5%"},
 	}
-	if err := db.InsertTraceEntries(entries); err != nil {
+	if _, _, err := db.InsertTraceEntries(entries); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 }
@@ -104,7 +104,7 @@ func TestQueryTraceValueMode(t *testing.T) {
 func TestQueryTraceDerived(t *testing.T) {
 	db, cli := dialer(t)
 	// 乘积族口径（#28 修订：和/差已移除）：417 × 6 = 2502
-	if err := db.InsertTraceEntries([]store.TraceEntry{
+	if _, _, err := db.InsertTraceEntries([]store.TraceEntry{
 		{TaskID: "t1", RunID: "run-b", FilePath: "split.json", LineNo: 1, ValueText: "417", ValueReal: 417, Context: "test identities=417"},
 		{TaskID: "t1", RunID: "run-b", FilePath: "cfg.yaml", LineNo: 2, ValueText: "6", ValueReal: 6, Context: "renders per identity: 6"},
 	}); err != nil {

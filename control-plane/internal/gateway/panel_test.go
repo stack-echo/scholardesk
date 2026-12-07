@@ -97,7 +97,7 @@ func TestTraceQuery(t *testing.T) {
 		{TaskID: "t1", RunID: "run1", FilePath: "log/a.txt", LineNo: 3, ValueText: "86.57", ValueReal: 86.57, Context: "acc row"},
 		{TaskID: "t1", RunID: "run1", FilePath: "log/a.txt", LineNo: 9, ValueText: "2294", ValueReal: 2294, Context: "dataset size"},
 	}
-	if err := d.Store.InsertTraceEntries(entries); err != nil {
+	if _, _, err := d.Store.InsertTraceEntries(entries); err != nil {
 		t.Fatalf("insert traces: %v", err)
 	}
 	mux := NewMuxWithDeps(d)

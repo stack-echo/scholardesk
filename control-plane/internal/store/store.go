@@ -321,28 +321,36 @@ type TraceEntry struct {
 	Context   string
 }
 
-// InsertTraceEntries 批量落溯源索引（单事务；崩溃重投由上游幂等控制）。
-func (d *DB) InsertTraceEntries(entries []TraceEntry) error {
+// InsertTraceEntries 批量落溯源索引（单事务；issue #47 幂等化）。
+// 幂等键 (run_id,file_path,line_no,value_text) 上有唯一索引（0005 迁移），
+// INSERT OR IGNORE：重复扫描不再膨胀索引，返回 新增/跳过 计数让重复执行可观测。
+func (d *DB) InsertTraceEntries(entries []TraceEntry) (inserted, skipped int, err error) {
 	tx, err := d.db.Begin()
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	defer tx.Rollback()
 	stmt, err := tx.Prepare(
-		`INSERT INTO trace_entries(task_id, run_id, file_path, line_no, value_text, value_real, context, created_at)
+		`INSERT OR IGNORE INTO trace_entries(task_id, run_id, file_path, line_no, value_text, value_real, context, created_at)
 		 VALUES (?,?,?,?,?,?,?,?)`)
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	defer stmt.Close()
 	now := time.Now().Unix()
 	for _, e := range entries {
-		if _, err := stmt.Exec(e.TaskID, e.RunID, e.FilePath, e.LineNo,
-			e.ValueText, e.ValueReal, e.Context, now); err != nil {
-			return err
+		res, err := stmt.Exec(e.TaskID, e.RunID, e.FilePath, e.LineNo,
+			e.ValueText, e.ValueReal, e.Context, now)
+		if err != nil {
+			return inserted, skipped, err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			skipped++
+		} else {
+			inserted++
 		}
 	}
-	return tx.Commit()
+	return inserted, skipped, tx.Commit()
 }
 
 // FindTraceByValue 按归一化值查溯源（容差内匹配，绝对/相对双保险）。

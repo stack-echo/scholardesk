@@ -170,10 +170,12 @@ func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
 				Context: e.Context,
 			})
 		}
-		if err := s.store.InsertTraceEntries(entries); err != nil {
+		if inserted, skipped, err := s.store.InsertTraceEntries(entries); err != nil {
 			slog.Error("insert trace entries failed", "task_id", ev.TaskId, "err", err)
 		} else {
-			slog.Info("trace entries indexed", "task_id", ev.TaskId, "count", len(entries))
+			// #47：新增/跳过计数让重复扫描可观测（重复执行 skipped>0 是正常幂等命中）
+			slog.Info("trace entries indexed", "task_id", ev.TaskId,
+				"inserted", inserted, "skipped", skipped)
 		}
 	}
 }
