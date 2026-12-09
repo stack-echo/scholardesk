@@ -262,9 +262,22 @@ def classify(
         and found_year is not None
         and abs(entry.year - found_year) > 1
     )
+    author_contradicts = bool(
+        entry.authors
+        and found_families
+        and not _surnames_match(entry.authors, found_families)
+    )
     if (
-        sim >= 0.90 and (author_ok or year_ok) or sim >= 0.80 and author_ok and year_ok
-    ) and not year_contradicts:
+        (
+            sim >= 0.90
+            and (author_ok or year_ok)
+            or sim >= 0.80
+            and author_ok
+            and year_ok
+        )
+        and not year_contradicts
+        and not author_contradicts
+    ):
         v.status = "verified"
     elif sim >= 0.80:
         v.status = "mismatch"

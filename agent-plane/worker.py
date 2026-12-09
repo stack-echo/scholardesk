@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import json
 import logging
 import os
@@ -1022,6 +1023,125 @@ async def run_cite_verify(
     )
 
 
+async def run_cite_match(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """F6b claim-引用匹配（库内）：论断句 → 库内论文 → BM25 证据 → judge 支撑度。
+
+    args: path（.tex 草稿）、k（每论断证据块数，默认 3）。
+    judge 缓存：sha1(论断句+证据块文本) → 判定结果，重跑零 token。
+    """
+    import citeclaims
+    import citeverify
+
+    raw = task.args["path"]
+    path = Path(raw)
+    if not path.is_absolute():
+        path = Path(__file__).parent.parent / raw
+    path = path.resolve()
+    if not path.exists():
+        raise RuntimeError(f"cite/match: 文件不存在 {path}")
+    k = int(task.args.get("k", "3"))
+
+    sink.progress("抽取论断句", 10)
+    claims = citeclaims.extract_claims(path)
+    if not claims:
+        raise RuntimeError(f"cite/match: {path.name} 未抽取到含 \\cite 的论断句")
+    bib_path = next(path.parent.glob("*.bib"), None)
+    bib = {e.key: e for e in citeverify.parse_bib(bib_path)} if bib_path else {}
+    sink.progress(f"{len(claims)} 条论断 / {len(bib)} 条文献表", 25)
+
+    repo = Path(__file__).parent.parent
+    papers_dir = repo / "workspace" / "papers"
+    headings = citeclaims.library_headings(papers_dir)
+    cache = _cite_cache_dir()
+
+    from retriever import BM25Retriever
+
+    verdicts: list[citeclaims.ClaimVerdict] = []
+    judges = 0
+    for i, claim in enumerate(claims):
+        entry = bib.get(claim.key)
+        if entry is None:
+            verdicts.append(
+                citeclaims.ClaimVerdict(
+                    claim, "key_unresolved", notes=["bib 中无此 key"]
+                )
+            )
+            continue
+        stem = citeclaims.match_library(entry, papers_dir, headings)
+        if stem is None:
+            verdicts.append(citeclaims.ClaimVerdict(claim, "not_in_library"))
+            continue
+        retriever = BM25Retriever()
+        retriever.index_file(papers_dir / f"{stem}.md")
+        chunks = retriever.search(claim.sentence, k=k)
+        messages = citeclaims.build_judge_messages(claim.sentence, chunks)
+        ckey = hashlib.sha1(
+            json.dumps(messages, ensure_ascii=False, sort_keys=True).encode()
+        ).hexdigest()[:16]
+        chit = cache / f"judge-{ckey}.txt"
+        if chit.exists():
+            parsed = citeclaims.parse_judge_verdict(chit.read_text(encoding="utf-8"))
+        else:
+            res = await hub.invoke(
+                "deepseek",
+                "chat",
+                {"messages": messages, "temperature": 0, "max_tokens": 512},
+                sink,
+                data_level="L0",  # 脱敏片段纪律见 citeclaims 模块 docstring
+            )
+            judges += 1
+            chit.write_text(res.text, encoding="utf-8")
+            parsed = citeclaims.parse_judge_verdict(res.text)
+        if parsed is None:
+            verdicts.append(
+                citeclaims.ClaimVerdict(
+                    claim,
+                    "weak",
+                    paper=stem,
+                    notes=["judge 输出解析失败，按弱支撑收口"],
+                )
+            )
+            continue
+        verdicts.append(
+            citeclaims.ClaimVerdict(
+                claim,
+                parsed["verdict"],
+                paper=stem,
+                confidence=float(parsed.get("confidence", 0)),
+                evidence=str(parsed.get("evidence", "")),
+                pages=[c.chunk.page for c in chunks],
+                notes=["judge 低置信降级"] if parsed.get("low_confidence") else [],
+            )
+        )
+        if (i + 1) % 10 == 0:
+            sink.progress(
+                f"判定 {i + 1}/{len(claims)}", 25 + 60 * (i + 1) // len(claims)
+            )
+
+    sink.progress("渲染报告", 90)
+    ts = time.strftime("%Y-%m-%d-%H%M%S")
+    reports = repo / "workspace" / "reports"
+    reports.mkdir(parents=True, exist_ok=True)
+    report_path = reports / f"cite-match-{ts}.md"
+    report_path.write_text(
+        citeclaims.render_match_report(verdicts, path.name, ts), encoding="utf-8"
+    )
+    counts: dict[str, int] = {}
+    for v in verdicts:
+        counts[v.status] = counts.get(v.status, 0) + 1
+    return json.dumps(
+        {
+            "total": len(verdicts),
+            "judges": judges,
+            **counts,
+            "report": str(report_path),
+        },
+        ensure_ascii=False,
+    )
+
+
 async def run_scene(
     task: task_pb2.TaskRequest,
     hub: IntegrationHub,
@@ -1054,6 +1174,8 @@ async def run_scene(
         return await run_draw_diagram(task, hub, sink)
     if task.scene == "cite" and task.action == "verify":
         return await run_cite_verify(task, hub, sink)
+    if task.scene == "cite" and task.action == "match":
+        return await run_cite_match(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 

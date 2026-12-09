@@ -460,3 +460,13 @@ def test_verify_arxiv_id_wrong_and_title_absent_is_fabricated():
     v = asyncio.run(citeverify.verify_entry(e, fetch))
     assert v.status == "fabricated"
     assert "查无" in v.notes[0]
+
+
+def test_classify_author_contradiction_blocks_verified():
+    """标题+年份全对但作者错 → 信息错配，不能实存（bench 设计时补的口径）。"""
+    e = RefEntry("k", "Attention is all you need", ["Smith"], 2017, "")
+    v = citeverify.classify(
+        e, "crossref", "10.5555/x", "Attention Is All You Need", ["Vaswani"], 2017
+    )
+    assert v.status == "mismatch"
+    assert any("Smith" in n for n in v.notes)
