@@ -946,12 +946,24 @@ async def _cite_fetch(hub: IntegrationHub, sink: EventSink):
         # 单源 CrossRef 对 ML 会议覆盖有死角（64 条真实文献 22 条假阳性实测）
         q = entry.title + (" " + entry.authors[0] if entry.authors else "")
         candidates = []
-        cr = await _get("crossref", "/works", {"query.bibliographic": q, "rows": "5"})
-        if cr:
-            candidates.extend(citeverify.parse_crossref_items(cr))
-        oa = await _get("openalex", "/works", {"search": entry.title, "per-page": "5"})
-        if oa:
-            candidates.extend(citeverify.parse_openalex_items(oa))
+        for name, path, params in (
+            ("crossref", "/works", {"query.bibliographic": q, "rows": "5"}),
+            ("openalex", "/works", {"search": entry.title, "per-page": "5"}),
+        ):
+            try:
+                text = await _get(name, path, params)
+            except IntegrationError as e:
+                # 单源故障（429/网络）不炸整批：降级为单源核验并在 sink 留痕。
+                # 风险已知：OpenAlex 缺席时 ML 会议论文假阳性率回升（覆盖死角）。
+                sink.progress(f"警告：{name} 不可用（{e}），降级单源核验", 0)
+                continue
+            if text:
+                parser = (
+                    citeverify.parse_crossref_items
+                    if name == "crossref"
+                    else citeverify.parse_openalex_items
+                )
+                candidates.extend(parser(text))
         return "", candidates
 
     return fetch

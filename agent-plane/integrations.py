@@ -242,8 +242,10 @@ class HttpIntegration(Integration):
         import httpx
 
         # 间歇性连接失败是常态（试用实测：同进程第 9 次请求 ConnectError，
-        # 独立进程 8/8 成功）——有限重试 + 退避，超过才抛给降级链
+        # 独立进程 8/8 成功）——有限重试 + 退避，超过才抛给降级链。
+        # 429 同样可重试（OpenAlex 限流实测多次），退避更长。
         last_exc: Exception | None = None
+        params = {**self.entry.get("default_params", {}), **(args.get("params") or {})}
         for attempt in range(3):
             try:
                 async with httpx.AsyncClient(
@@ -254,9 +256,13 @@ class HttpIntegration(Integration):
                         "User-Agent": self.entry.get("user_agent", "scholardesk/1.0")
                     },
                 ) as client:
-                    resp = await client.get(args["path"], params=args.get("params"))
+                    resp = await client.get(args["path"], params=params or None)
                     if resp.status_code == 404:
                         return CallResult("")  # 查无此条是正常业务语义，不是错误
+                    if resp.status_code == 429:
+                        last_exc = IntegrationError(f"{self.name}: HTTP 429")
+                        await asyncio.sleep(3.0 * (attempt + 1))
+                        continue
                     if resp.status_code >= 400:
                         raise IntegrationError(f"{self.name}: HTTP {resp.status_code}")
                     return CallResult(resp.text)

@@ -62,8 +62,8 @@ localStorage 注入 admin token）。
 
 ![E2E 演示](docs/demo/e2e-demo.gif)
 
-一条命令跑完七个阶段（watchdog 闭环 → 溯源扫描 → 归属判断 → 报告渲染 →
-文献 QA → 跨会话记忆 → 治理收尾）：
+一条命令跑完八个阶段（watchdog 闭环 → 溯源扫描 → 归属判断 → 报告渲染 →
+文献 QA → 引用核验 → 跨会话记忆 → 治理收尾）：
 
 ```bash
 RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py        # 全程约 4 分钟

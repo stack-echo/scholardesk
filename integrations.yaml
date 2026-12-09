@@ -69,6 +69,7 @@ integrations:
     data_level_max: L0
     base_url: "https://api.openalex.org"
     health_path: "/works?per-page=1"
+    default_params: {mailto: "scholardesk@local"}   # 礼貌池：带 mailto 的配额更高（429 实测逼出）
     timeout_sec: 30
     note: "F6a 书目检索第二源：覆盖 NeurIPS/ICML/PMLR/arXiv（CrossRef 只收 DOI 世界，22 条假阳性实测逼出）；与 crossref 候选合并打分"
   - name: paperbanana

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """E2E happy path 演示脚本（issue #38）：提交论文工作包 → 产出带数字溯源的报告。
 
-演示叙事（七个阶段，对着设计文档 §15 的 CLI/TUI 形态）：
+演示叙事（八个阶段，对着设计文档 §15 的 CLI/TUI 形态）：
   0. 前置检查：gateway 活着、token 有效
   1. watchdog 闭环：丢一个 PDF 进 workspace/exp（受监视目录），平台自动解析+索引
      ——"提交论文包"的 live 形式，审计里留 authz+工具调用全程
@@ -10,8 +10,10 @@
   4. 溯源报告渲染：attributions → workspace/reports/trace-report-<ts>.md
      （确定性渲染，零 token）
   5. qa/ask：对库内论文做一次带出处的文献问答（judge 定案：deepseek 被测）
-  6. memory/write + recall：写一条结论，跨会话召回（索引从磁盘现建）
-  7. 治理收尾：面板只读 API 拉审计/成本摘要，打印面板 URL——"治理不是口号，有数据"
+  6. cite/verify：参考文献存在性核验（三源比对零 LLM；夹具 6 条覆盖
+     实存/错配/疑似编造三档，含 arXiv id 抄错的真实案例形态）
+  7. memory/write + recall：写一条结论，跨会话召回（索引从磁盘现建）
+  8. 治理收尾：面板只读 API 拉审计/成本摘要，打印面板 URL——"治理不是口号，有数据"
 
 用法：
   # 先起全栈（redis-server、控制面、worker；阶段 1 需 mineru 引擎就绪）
@@ -238,7 +240,20 @@ def main() -> int:
     sup = len(qa["citations_supported"])
     print(f"回答 {len(qa['answer'])} 字，引证 {sup}/{len(qa['citations'])} 处可核验 ✓")
 
-    step(6, "memory：写一条结论 → 跨会话召回")
+    step(6, "cite/verify：参考文献存在性核验（零 LLM，证据可点击）")
+    fixture = REPO / "docs" / "demo" / "demo-refs.bib"
+    tid = submit(token, "cite", "verify", {"path": str(fixture)})
+    cv = result_of(wait_task(token, tid))
+    print(
+        f"{cv['total']} 条：实存 {cv['verified']} ｜ 信息错配 {cv['mismatch']}"
+        f"（错年份/arXiv id 抄错） ｜ 疑似编造 {cv['fabricated']} ✓"
+    )
+    for v in cv["verdicts"]:
+        if v["status"] != "verified":
+            note = v["notes"][0] if v["notes"] else ""
+            print(f"  ⚠ {v['key']}: {v['status']}（{note[:60]}）")
+
+    step(7, "memory：写一条结论 → 跨会话召回")
     tid = submit(
         token,
         "memory",
@@ -258,7 +273,7 @@ def main() -> int:
     rec = result_of(wait_task(token, tid))
     print(f"召回到 {len(rec['hits'])} 条记忆（索引从磁盘现建，无进程态）✓")
 
-    step(7, "治理收尾：面板只读 API（审计 + 成本）")
+    step(8, "治理收尾：面板只读 API（审计 + 成本）")
     # 面板端点是 writeJSON 裸返回（非 writeOK 包装），与 tasks 端点不同
     audits = http("GET", "/api/v1/audits?limit=5", token)["data"]
     cost = http("GET", "/api/v1/cost/summary", token)

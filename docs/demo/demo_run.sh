@@ -26,7 +26,28 @@ say "② 溯源检索：论文里的 86.57% 出自哪行日志？"
 python3 scripts/trace_query.py 86.57 2>/dev/null | head -8
 sleep 3
 
-say "③ 记忆：写入一条结论 → 跨会话召回（索引从磁盘现建）"
+say "③ 引用核验：文献表 6 条 → 三档判定（零 LLM，证据可点击）"
+C=$(curl -s -X POST http://127.0.0.1:8080/api/v1/tasks \
+  -H "Authorization: Bearer $RW_TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"scene\":\"cite\",\"action\":\"verify\",\"args\":{\"path\":\"$PWD/docs/demo/demo-refs.bib\"},\"token_budget\":20000}" \
+  | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['task_id'])")
+for i in $(seq 1 60); do
+  S=$(curl -s -H "Authorization: Bearer $RW_TOKEN" http://127.0.0.1:8080/api/v1/tasks/$C \
+    | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['state'])")
+  [ "$S" = "DONE" ] && break; sleep 2
+done
+curl -s -H "Authorization: Bearer $RW_TOKEN" http://127.0.0.1:8080/api/v1/tasks/$C \
+  | python3 -c "
+import sys, json
+d = json.load(sys.stdin)['data']['result_json']
+print(f\"  → {d['total']} 条：实存 {d['verified']} ｜ 信息错配 {d['mismatch']} ｜ 疑似编造 {d['fabricated']}\")
+for v in d['verdicts']:
+    if v['status'] != 'verified':
+        note = v['notes'][0] if v['notes'] else ''
+        print(f\"  ⚠ {v['key']}: {v['status']}（{note[:58]}）\")"
+sleep 3.5
+
+say "④ 记忆：写入一条结论 → 跨会话召回（索引从磁盘现建）"
 W=$(curl -s -X POST http://127.0.0.1:8080/api/v1/tasks \
   -H "Authorization: Bearer $RW_TOKEN" -H 'Content-Type: application/json' \
   -d '{"scene":"memory","action":"write","args":{"topic":"demo","content":"GIF 演示日：判据④ 实测 token 降 94.2%。","title":"demo"},"token_budget":2000}' \
@@ -45,7 +66,7 @@ hits = d.get('result_json', {}).get('hits', [])
 print(f'  → 召回 {len(hits)} 条：' + (hits[0]['text'][:60] if hits else '（空）'))"
 sleep 2
 
-say "④ 治理收尾：成本台账（每次 LLM 调用按定价表结算）"
+say "⑤ 治理收尾：成本台账（每次 LLM 调用按定价表结算）"
 curl -s -H "Authorization: Bearer $RW_TOKEN" http://127.0.0.1:8080/api/v1/cost/summary \
   | python3 -c "
 import sys, json
