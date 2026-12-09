@@ -897,6 +897,131 @@ async def run_trace_attribute(
     )
 
 
+# ---- F6 场景：引用存在性核验（issue #32，ADR-007：数据源外挂、判定自持） ----
+
+CITE_RATE_LIMIT_SEC = 0.3  # CrossRef 礼貌池：串行请求 + 间隔
+
+
+def _cite_cache_dir() -> Path:
+    """响应缓存：重跑零请求、结论可复现（worker cwd 是 agent-plane/，锚仓库根）。"""
+    d = Path(__file__).parent.parent / "workspace" / ".cite-cache"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+async def _cite_fetch(hub: IntegrationHub, sink: EventSink):
+    """fetch(kind, entry) -> (evidence_id, candidates)。缓存命中零网络。"""
+    import hashlib
+
+    import citeverify
+
+    cache = _cite_cache_dir()
+
+    async def _get(integration: str, path: str, params: dict | None) -> str:
+        key = hashlib.sha1(
+            f"{integration}|{path}|{json.dumps(params, sort_keys=True)}".encode()
+        ).hexdigest()[:16]
+        hit = cache / f"{key}.txt"
+        if hit.exists():
+            return hit.read_text(encoding="utf-8")
+        await asyncio.sleep(CITE_RATE_LIMIT_SEC)
+        res = await hub.invoke(
+            integration, "get", {"path": path, "params": params}, sink, data_level="L0"
+        )
+        hit.write_text(res.text, encoding="utf-8")
+        return res.text
+
+    async def fetch(kind: str, entry: citeverify.RefEntry):
+        if kind == "doi":
+            evidence_id = entry.doi or ""
+            text = await _get("crossref", f"/works/{entry.doi}", None)
+            return evidence_id, citeverify.parse_crossref_work(text) if text else []
+        if kind == "arxiv":
+            evidence_id = entry.arxiv_id or ""
+            text = await _get("arxiv-api", "/api/query", {"id_list": entry.arxiv_id})
+            return evidence_id, citeverify.parse_arxiv_feed(text) if text else []
+        # 书目检索：CrossRef（DOI 世界）+ OpenAlex（NeurIPS/ICML/PMLR/arXiv）双源合并——
+        # 单源 CrossRef 对 ML 会议覆盖有死角（64 条真实文献 22 条假阳性实测）
+        q = entry.title + (" " + entry.authors[0] if entry.authors else "")
+        candidates = []
+        cr = await _get("crossref", "/works", {"query.bibliographic": q, "rows": "5"})
+        if cr:
+            candidates.extend(citeverify.parse_crossref_items(cr))
+        oa = await _get("openalex", "/works", {"search": entry.title, "per-page": "5"})
+        if oa:
+            candidates.extend(citeverify.parse_openalex_items(oa))
+        return "", candidates
+
+    return fetch
+
+
+async def run_cite_verify(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """解析参考文献 → CrossRef/arXiv 逐条核验 → 报告落盘。零 LLM。
+
+    args: path（.bib 文件，或含 thebibliography 的 .tex）。L1 纪律：草稿文件
+    本身不出本地，出域的只有参考文献元数据（L0）——接入层强制。
+    """
+    import citeverify
+
+    raw = task.args["path"]
+    path = Path(raw)
+    if not path.is_absolute():
+        path = Path(__file__).parent.parent / raw
+    path = path.resolve()
+    if not path.exists():
+        raise RuntimeError(f"cite/verify: 文件不存在 {path}")
+
+    sink.progress(f"解析参考文献: {path.name}", 10)
+    if path.suffix == ".bib":
+        entries = citeverify.parse_bib(path)
+    else:
+        entries = citeverify.parse_bibitems(path)
+        if not entries:  # .tex 无 thebibliography → 找同目录 .bib
+            bib = next(path.parent.glob("*.bib"), None)
+            if bib is None:
+                raise RuntimeError(f"cite/verify: {path.name} 无参考文献可解析")
+            entries = citeverify.parse_bib(bib)
+    if not entries:
+        raise RuntimeError(f"cite/verify: {path.name} 解析出 0 条参考文献")
+    sink.progress(f"解析出 {len(entries)} 条，逐条权威库核验", 30)
+
+    fetch = await _cite_fetch(hub, sink)
+    verdicts = await citeverify.verify_entries(entries, fetch)
+    sink.progress("核验完成，渲染报告", 85)
+
+    ts = time.strftime("%Y-%m-%d-%H%M%S")
+    reports = Path(__file__).parent.parent / "workspace" / "reports"
+    reports.mkdir(parents=True, exist_ok=True)
+    report_path = reports / f"cite-report-{ts}.md"
+    report_path.write_text(
+        citeverify.render_report(verdicts, str(path.name), ts), encoding="utf-8"
+    )
+    counts = {"verified": 0, "mismatch": 0, "fabricated": 0, "unparseable": 0}
+    for v in verdicts:
+        counts[v.status] += 1
+    return json.dumps(
+        {
+            "total": len(verdicts),
+            **counts,
+            "report": str(report_path),
+            "verdicts": [
+                {
+                    "key": v.entry.key,
+                    "title": v.entry.title[:80],
+                    "status": v.status,
+                    "evidence_id": v.evidence_id,
+                    "title_sim": v.title_sim,
+                    "notes": v.notes,
+                }
+                for v in verdicts
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+
 async def run_scene(
     task: task_pb2.TaskRequest,
     hub: IntegrationHub,
@@ -927,6 +1052,8 @@ async def run_scene(
         return await run_trace_attribute(task, hub, sink, audit, token)
     if task.scene == "draw" and task.action == "diagram":
         return await run_draw_diagram(task, hub, sink)
+    if task.scene == "cite" and task.action == "verify":
+        return await run_cite_verify(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 

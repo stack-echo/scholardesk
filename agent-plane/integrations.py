@@ -214,10 +214,60 @@ class APIIntegration(Integration):
         return CallResult(text, usage)
 
 
+class HttpIntegration(Integration):
+    """HTTP GET 类：公共文献数据库等只读 REST API（F6a，ADR-007）。
+
+    注册表条目：base_url；tool 固定为 "get"，args = {"path": str, "params": dict?}。
+    只支持 GET——只读数据源不需要写语义，收窄即安全边界。
+    """
+
+    async def health_check(self) -> bool:
+        try:
+            import httpx
+
+            async with httpx.AsyncClient(
+                base_url=self.entry["base_url"], timeout=10
+            ) as client:
+                resp = await client.get(self.entry.get("health_path", "/"))
+                return resp.status_code < 500
+        except Exception:  # noqa: BLE001  探活语义就是"任何异常=不健康"
+            return False
+
+    async def call(self, tool: str, args: dict[str, Any]) -> CallResult:
+        if tool != "get":
+            raise IntegrationError(f"{self.name}: unsupported tool {tool!r}")
+        import httpx
+
+        # 间歇性连接失败是常态（试用实测：同进程第 9 次请求 ConnectError，
+        # 独立进程 8/8 成功）——有限重试 + 退避，超过才抛给降级链
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            try:
+                async with httpx.AsyncClient(
+                    base_url=self.entry["base_url"],
+                    timeout=float(self.entry.get("timeout_sec", 30)),
+                    follow_redirects=True,
+                    headers={
+                        "User-Agent": self.entry.get("user_agent", "scholardesk/1.0")
+                    },
+                ) as client:
+                    resp = await client.get(args["path"], params=args.get("params"))
+                    if resp.status_code == 404:
+                        return CallResult("")  # 查无此条是正常业务语义，不是错误
+                    if resp.status_code >= 400:
+                        raise IntegrationError(f"{self.name}: HTTP {resp.status_code}")
+                    return CallResult(resp.text)
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout) as e:
+                last_exc = e
+                await asyncio.sleep(1.5 * (attempt + 1))
+        raise IntegrationError(f"{self.name}: 重试 3 次仍失败: {last_exc}")
+
+
 _KINDS: dict[str, type[Integration]] = {
     "mcp": MCPIntegration,
     "cli": CLIIntegration,
     "api": APIIntegration,
+    "http": HttpIntegration,
 }
 
 

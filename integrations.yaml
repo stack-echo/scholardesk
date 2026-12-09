@@ -43,6 +43,34 @@ integrations:
     scene: parse
     data_level_max: L1   # 自托管本地服务
     note: "参考文献抽取（F2/F6）；仓库地址与协议待核"
+  - name: crossref
+    kind: http
+    status: enabled      # 试用通过，笔记 docs/competitive/trial-crossref-arxiv-api.md
+    scene: cite
+    data_level_max: L0   # 只出域参考文献元数据（标题/作者/年份——公开信息）
+    base_url: "https://api.crossref.org"
+    health_path: "/works?rows=1"
+    user_agent: "scholardesk/1.0 (mailto:scholardesk@local)"
+    timeout_sec: 30
+    note: "F6a 存在性核验主力：DOI 直查 /works/{doi} + 书目检索 /works?query.bibliographic="
+  - name: arxiv-api
+    kind: http
+    status: enabled      # 试用通过，笔记 docs/competitive/trial-crossref-arxiv-api.md
+    scene: cite
+    data_level_max: L0
+    base_url: "https://export.arxiv.org"
+    health_path: "/api/query?search_query=all:a&max_results=1"
+    timeout_sec: 30
+    note: "F6a：带 eprint/arXiv id 的条目直查 /api/query?id_list=；与 arxiv-mcp 分工：mcp 管检索下载，本集成只做 id 核验"
+  - name: openalex
+    kind: http
+    status: enabled      # 试用通过，笔记 docs/competitive/trial-crossref-arxiv-api.md
+    scene: cite
+    data_level_max: L0
+    base_url: "https://api.openalex.org"
+    health_path: "/works?per-page=1"
+    timeout_sec: 30
+    note: "F6a 书目检索第二源：覆盖 NeurIPS/ICML/PMLR/arXiv（CrossRef 只收 DOI 世界，22 条假阳性实测逼出）；与 crossref 候选合并打分"
   - name: paperbanana
     kind: cli
     status: enabled   # W5 试用通过（generate 路线），笔记 docs/competitive/trial-paperbanana.md
