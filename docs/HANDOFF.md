@@ -7,7 +7,7 @@
 
 - **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜W5 ✅｜W6 对账 ✅（四判据全过）｜**W7 进行中 6/N：#37 只读 Web 面板 ✅｜#42 F10 记忆治理 ✅｜#38 E2E 演示 ✅｜#34 溯源打磨 ✅（含 #47）｜#36 长任务稳定性 ✅（含 #48 三件套）｜#39 README 定稿 ✅**｜**#33 溯源抽检 ✅达标（终轮 seed38 严格 95%/剔除噪声 95%，seed39 复核剔除噪声 100%；报告 evals/reports/trace-spotcheck-recheck-2026-12-09.md，等用户关 issue）**
 - **下一个任务**：README E2E 节数字 + docs/demo/e2e-demo.gif 已过时（置信分层渲染改了口径），需重录 demo 并更新 README → #40 v1.0.0
-- **待办**：#33 评论已发（复检达标），等用户确认关 issue；重录 demo GIF + 更新 README 数字
+- **待办**：#33 评论已发（复检达标），等用户确认关 issue；README 报告样例已按新口径更新（GIF 内容不受渲染改动影响，无需重录）→ #40 v1.0.0
 - **⚠️ 口径已更新**：置信分层渲染后，demo 报告口径为"可溯源（高置信）12 ｜ 存疑 136（含警示件 112）｜ 无法溯源 52"——旧的 133/23/44 不可再引用；README 判据③仍只引用冻结 bench 成绩（core 7/7 + judge 3/3）+ 抽检 ≥95%（剔除噪声）
 - **E2E 演示**：`scripts/e2e_demo.py`（`RW_TOKEN=$(...) python3 scripts/e2e_demo.py`，`--no-watchdog` 跳过 live 解析）；**#47 已根修**（0005 迁移唯一索引 + INSERT OR IGNORE），重复跑演示不再需要手动清索引——同 run_id 重复扫描自动幂等跳过
 - **trace query CLI**：`scripts/trace_query.py <value> [--tol 1e-3]`（RW_TOKEN admin）；百分数直接输原值，多批次重复条目显示层已去重

@@ -14,7 +14,7 @@
 |---|---|---|
 | ① watchdog 常驻性 | 注入 46 次真实文件变更（含保存风暴） | 检出 46/46，P95 延迟 0.1s |
 | ② 统一接入层门禁 | 20 条越权注入（无 token / 错角色 / 超预算 / 数据级越限） | 应拦全拦，误拦为 0 |
-| ③ 数字溯源 | trace-bench（全部来自作者真实论文的审稿事故） | core 7/7 + judge 3/3 |
+| ③ 数字溯源 | trace-bench（全部来自作者真实论文的审稿事故） | core 7/7 + judge 3/3 ｜ 真实草稿两轮抽检 97.4%（剔除噪声） |
 | ④ 平台 vs 散装脚本 | 同一任务集对照实验 | token 降 94.2%（7825 vs 134246） |
 
 判据脚本与原始报告在 `evals/`（criteria 目录已冻结，改要开 ADR）。
@@ -74,9 +74,17 @@ RW_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
 溯源报告长这样（真实产出的开头）：
 
 ```markdown
+# 数字溯源报告 2026-12-09-111251
+
+- 草稿数字总数：200
+- 可溯源：12 ｜ 存疑：136（含低置信警示件 112，建议人工核） ｜ 无法溯源：52
+- LLM 归属判断次数：83（多候选才判断，结果缓存）
+- 状态口径：conf≤0.6 的归属（零重叠警示/等价多行代表）渲染为存疑
+
 | 数字 | 状态 | 出处 |
-| 108,000 | attributed | `eval_matrix_run2.log:214` |
-| 31,264 | ambiguous | 候选 8 个：`eval_matrix_run2.log:160`、… |
+|---|---|---|
+| 82.5\% | attributed | `decimer_qt3045_eval.log:29` |
+| 2,294 | ambiguous | `decimer_qt3045_eval.log:15` |
 | 2,381 | untraceable | — |
 ```
 
