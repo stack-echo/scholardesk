@@ -260,6 +260,42 @@ func TestFindDerivedTracesProductAndGate(t *testing.T) {
 	}
 }
 
+func TestFindDerivedTracesHygiene(t *testing.T) {
+	// #33 复检 d7：噪声操作数（时间戳/进度条/完成标记上下文）不产生派生候选；
+	// 自由整数倍（derived-scale）已移除——1840=80×23 这类"K 值×任意整数"不再报。
+	db := openTmp(t)
+	entries := []TraceEntry{
+		{TaskID: "t1", RunID: "r1", FilePath: "a.log", LineNo: 1, ValueText: "40", ValueReal: 40, Context: "[20:40:19] SMILES Parse Error"},
+		{TaskID: "t1", RunID: "r1", FilePath: "b.log", LineNo: 2, ValueText: "46", ValueReal: 46, Context: "[21:14:46] clean-only 完成 (exit 0)"},
+		{TaskID: "t1", RunID: "r1", FilePath: "c.log", LineNo: 3, ValueText: "80.00", ValueReal: 80, Context: "K0=80.69 K3=80.00 K5=79.54"},
+		{TaskID: "t1", RunID: "r1", FilePath: "d.log", LineNo: 4, ValueText: "2294", ValueReal: 2294, Context: "multimodal_embeddings 实体数 2294"},
+	}
+	if _, _, err := db.InsertTraceEntries(entries); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+
+	// 1840：product(40,46) 被卫生剔除（时间戳/完成标记），scale(80,23) 随族移除
+	got, err := db.FindDerivedTraces(1840, 1e-3, nil)
+	if err != nil {
+		t.Fatalf("derived: %v", err)
+	}
+	for _, m := range got {
+		t.Fatalf("1840 must have no derived match (noise operands + scale removed), got %+v", m)
+	}
+
+	// 干净上下文的真身比例不受影响：459 ≈ 2294×0.2（d3 模式）
+	got, _ = db.FindDerivedTraces(459, 1e-3, nil)
+	var ratioOK bool
+	for _, m := range got {
+		if m.Method == "derived-ratio" && m.A.ValueReal == 2294 {
+			ratioOK = true
+		}
+	}
+	if !ratioOK {
+		t.Fatalf("2294×0.2 ratio must survive hygiene: %+v", got)
+	}
+}
+
 func TestInsertTraceEntriesIdempotent(t *testing.T) {
 	// issue #47：重复 trace/scan 不得膨胀索引——幂等键命中唯一索引被忽略，
 	// 且 新增/跳过 计数可观测

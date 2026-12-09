@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"time"
@@ -403,12 +404,34 @@ type DerivedMatch struct {
 // 派生乘法的比例白名单（KGC-CLIP 真实事故模式：80/20 分割、417×6 退化图）。
 var derivedRatios = []float64{0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95}
 
+// 派生候选卫生（#33 复检 d7）：操作数上下文是日志噪声（时间戳/日期/进度条/
+// 退出标记）的候选确定性剔除——噪声数字不可能参与语义乘法。LLM 裁判在这类
+// 候选上行为不稳定（同一候选集两次运行：一次全拒判、一次幻觉确认"乘积语义成立"），
+// 噪声识别必须确定性，不交给裁判。
+var derivedNoiseCtx = []*regexp.Regexp{
+	regexp.MustCompile(`\d{4}-\d{2}-\d{2}`), // ISO 日期（2026-10-21T…）
+	regexp.MustCompile(`\d{1,2}:\d{2}`),     // HH:MM(:SS) 时间戳碎片
+	regexp.MustCompile(`[█▏▎▌▐]`),           // tqdm 进度条块字符
+	regexp.MustCompile(`exit|完成`),           // 运行完成标记
+}
+
+func isDerivedNoiseCtx(ctx string) bool {
+	for _, re := range derivedNoiseCtx {
+		if re.MatchString(ctx) {
+			return true
+		}
+	}
+	return false
+}
+
 // FindDerivedTraces 派生匹配：同 run_id 内找乘积族派生命中目标值。
 // 实现纪律（#28 真实数据教训）：不做 SQL 自连——3.9 万条的 run 自连是 15 亿对，
 // SQLite 会算到地老天荒。改为一次拉出全部条目排序后 O(n log n) 配对。
-// 模式取舍（trace-bench 证据驱动，2026-12-06）：
-//   - 只保留乘积族：乘积（双操作数在索引）/ 整数倍（常数可不在索引）/ 比例（白名单），
-//     要求被乘数是近整数 ≥2（计数类）——KGC-CLIP 真实事故全是这一族（1835=2294×0.8）
+// 模式取舍（trace-bench 证据驱动，2026-12-06；#33 复检修订 2026-12-07）：
+//   - 只保留乘积（双操作数在索引）与比例（白名单分割比）两族：
+//     自由整数倍（derived-scale）已移除——bench 零真身（d2/d3 是 ratio、j3 是
+//     product），却贡献全部噪声候选（27×17、80×23、40×46 巧合乘积）。
+//     若日后出现"常数不在索引"的真实需求，带语义门控重新引入。
 //   - 和/差已移除：稠密 [0,1] 指标空间里 1e-4 容差的和/差必然巧合命中
 //     （编造数字 62.86% 都能配出"来源"），语义门控也救不回来，全组误报
 //
@@ -469,24 +492,28 @@ func (d *DB) FindDerivedTraces(val float64, relTol float64, _ []string) ([]Deriv
 
 	var out []DerivedMatch
 	push := func(method string, a, b *TraceEntry) {
-		if len(out) < 100 {
-			out = append(out, DerivedMatch{Method: method, A: *a, B: *b})
+		if len(out) >= 100 {
+			return
 		}
+		// 卫生剔除：任一操作数上下文是日志噪声（时间戳/进度条/完成标记）
+		// 的候选不报（#33 复检 d7：40×46、23×80 全是这类巧合）。
+		// 合成常数（<ratio> 等）的 Context 是中文说明文字，不会命中噪声模式。
+		if isDerivedNoiseCtx(a.Context) || isDerivedNoiseCtx(b.Context) {
+			return
+		}
+		out = append(out, DerivedMatch{Method: method, A: *a, B: *b})
 	}
 	for ai := range uniq {
 		a := &uniq[ai]
 		// 乘法族：被乘数必须是近整数 ≥2（计数类），否则 0.x 指标全是巧合
 		if a.ValueReal >= 2 && math.Abs(a.ValueReal-math.Round(a.ValueReal)) <= math.Max(1e-9, a.ValueReal*relTol) {
 			k := val / a.ValueReal
-			// 整数倍：k 近似整数（常数可以在索引外——如"每实体 6 张退化图"的 6）
 			kr := math.Round(k)
 			if kr >= 2 && kr <= 10000 && within(a.ValueReal*kr) {
-				konst := &TraceEntry{
-					RunID: a.RunID, FilePath: "<constant>", ValueText: strconv.FormatFloat(kr, 'f', -1, 64),
-					ValueReal: kr, Context: "整数倍常数（未在索引中，需人工确认其出处）",
-				}
-				push("derived-scale", a, konst)
-				// 乘积：常数恰好在索引里有同 run 条目（i > ai：乘法对称，只报一次）
+				// 乘积：被乘数的整数倍常数恰好在索引里有同 run 条目
+				// （i > ai：乘法对称，只报一次）。
+				// 自由整数倍（derived-scale）已移除，见函数注释——
+				// bench 证据：零真身、两次误报事件，是噪声放大器。
 				findBand(kr, math.Max(1e-12, kr*relTol), a.RunID, ai, func(b *TraceEntry, i int) {
 					if i > ai {
 						push("derived-product", a, b)

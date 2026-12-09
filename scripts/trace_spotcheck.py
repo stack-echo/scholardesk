@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""溯源准确率抽检（issue #33）：从溯源报告中随机抽 20 个数字，收集人工核对证据。
+"""溯源准确率抽检（issue #33）：从溯源报告中随机抽 N 个数字，收集人工核对证据。
 
 协议（预注册于报告头，结果不好看也不改）：
-- 总体：workspace/reports/trace-report-2026-12-07-143208.md 的 200 行 verdict
-- 抽样：random.seed(33)（issue 编号），不放回抽 20 行，可复现
+- 总体：溯源报告的 verdict 行（--report 指定）
+- 抽样：random.seed(--seed)（首检用 33=issue 编号），不放回抽样，可复现
 - 证据收集（纯确定性，零 token）：
   * 草稿上下文：draft-results.tex 中该数字所在行（判断渲染语义的依据）
   * attributed：直接读出处 file:line 原文 + 全语料字面搜索（含逗号/百分/÷100 变体）
@@ -11,21 +11,20 @@
   * untraceable：全语料字面搜索（含 ÷100 归一化变体），验证"确实没有"还是漏判
 - verdict 对错由人（复核者）按证据判断，脚本只取证不下结论
 
-用法：python3 scripts/trace_spotcheck.py > /tmp/spotcheck-evidence.md
+用法：python3 scripts/trace_spotcheck.py [--seed 34] [--report <报告路径>] [--sample 20] > /tmp/spotcheck-evidence.md
 """
 
 from __future__ import annotations
 
+import argparse
 import random
 import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-REPORT = REPO / "workspace" / "reports" / "trace-report-2026-12-07-143208.md"
+DEFAULT_REPORT = REPO / "workspace" / "reports" / "trace-report-2026-12-07-143208.md"
 DRAFT = REPO / "workspace" / "f4-bench" / "draft-results.tex"
 LOGS = REPO / "workspace" / "f4-bench" / "logs"
-SEED = 33
-SAMPLE_N = 20
 
 ROW_RE = re.compile(
     r"^\| (?P<val>[^|]+) \| (?P<status>attributed|ambiguous|untraceable) \| (?P<src>[^|]+) \|$"
@@ -33,9 +32,9 @@ ROW_RE = re.compile(
 SRC_RE = re.compile(r"`(?P<file>[^:`]+):(?P<line>\d+)`")
 
 
-def parse_report() -> list[dict]:
+def parse_report(report: Path) -> list[dict]:
     rows = []
-    for line in REPORT.read_text(encoding="utf-8").splitlines():
+    for line in report.read_text(encoding="utf-8").splitlines():
         m = ROW_RE.match(line.strip())
         if m:
             rows.append(
@@ -92,12 +91,25 @@ def source_excerpt(source: str) -> str:
 
 
 def main() -> None:
-    rows = parse_report()
-    rng = random.Random(SEED)
-    sample = rng.sample(rows, SAMPLE_N)
+    ap = argparse.ArgumentParser(description="溯源准确率抽检（#33）")
+    ap.add_argument(
+        "--seed", type=int, default=33, help="抽样种子（首检 33，复检递增）"
+    )
+    ap.add_argument(
+        "--report",
+        type=Path,
+        default=DEFAULT_REPORT,
+        help="溯源报告路径（默认首检报告）",
+    )
+    ap.add_argument("--sample", type=int, default=20, help="不放回抽样行数")
+    args = ap.parse_args()
 
-    print("# 抽检证据包（seed=33，20 行）\n")
-    print(f"总体：{REPORT.name} 的 {len(rows)} 行 verdict\n")
+    rows = parse_report(args.report)
+    rng = random.Random(args.seed)
+    sample = rng.sample(rows, min(args.sample, len(rows)))
+
+    print(f"# 抽检证据包（seed={args.seed}，{len(sample)} 行）\n")
+    print(f"总体：{args.report.name} 的 {len(rows)} 行 verdict\n")
     for idx, row in enumerate(sample, 1):
         print(f"\n## [{idx}] {row['value']} → 系统 verdict：{row['status']}")
         print(f"\n系统出处：{row['source']}")

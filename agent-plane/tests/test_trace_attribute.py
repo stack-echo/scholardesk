@@ -75,9 +75,10 @@ def test_unique_hit_zero_llm():
 
 def test_multi_candidate_llm_judgment():
     """多候选：LLM 归属判断介入一次，选择越界则 ambiguous。"""
+    # 候选异值（同值等价类的选择会被压到 0.6 警示层，见下方专门测试）
     cands = [
         _match("value", _mk("run-a", "a.log", 1, "0.85", 0.85)),
-        _match("value", _mk("run-b", "b.log", 2, "0.85", 0.85)),
+        _match("value", _mk("run-b", "b.log", 2, "0.8504", 0.8504)),
     ]
     be = FakeBackend(
         [cands],
@@ -107,10 +108,18 @@ def test_ladder_widen_then_derived_then_untraceable():
     """阶梯顺序钉死：紧容差 miss → 放宽命中；全 miss → 派生；再 miss → untraceable。"""
     # 紧容差 miss，放宽命中
     be = FakeBackend(
-        [[], [_match("value", _mk("run-a", "a.log", 1, "0.4123", 0.4123))]]
+        [
+            [],
+            [
+                _match(
+                    "value",
+                    _mk("run-a", "a.log", 1, "0.4123", 0.4123, ctx="train loss row"),
+                )
+            ],
+        ]
     )
     a = asyncio.run(
-        attribute_value("0.4124", 0.4124, 1, "loss 0.4124", be.query, be.judge)
+        attribute_value("0.4124", 0.4124, 1, "train loss 0.4124", be.query, be.judge)
     )
     assert a.status == "attributed" and a.method == "widened"
     # 舍入容差（4 位小数 ≈1.2e-4）取代固定 1e-6，阶梯仍按递增顺序
@@ -191,10 +200,14 @@ def test_verdict_parse():
 
 
 def test_refusal_vs_parse_failure():
-    """index=-1（诚实拒判）与解析失败必须区分开（#28 走通发现混记丢诊断信息）。"""
+    """index=-1（诚实拒判）与解析失败必须区分开（#28 走通发现混记丢诊断信息）。
+
+    候选用异值：同值等价类在 #33 第三轮起走等价兜底（attributed 警示层），
+    语义冲突拒判的 ambiguous 语义由异值候选承载。
+    """
     cands = [
         _match("value", _mk("run-a", "a.log", 1, "0.85", 0.85)),
-        _match("value", _mk("run-b", "b.log", 2, "0.85", 0.85)),
+        _match("value", _mk("run-b", "b.log", 2, "0.8504", 0.8504)),
     ]
     be = FakeBackend(
         [cands],
@@ -297,3 +310,400 @@ def test_lifecycle_truncates_huge_result():
     small = json.dumps({"a": 1})
     sink2.lifecycle("DONE", "ok", small)
     assert json.loads(sink2.events[0].lifecycle.result_json) == {"a": 1}
+
+
+def test_tolerance_hit_zero_overlap_downgraded():
+    """修复B（#33 抽检根因2）：容差带内近似命中 + 零上下文重叠 → ambiguous。
+    复刻抽检 [11]：草稿 0.466（OOG 相似度）唯一命中 Macro F1=46.65%（0.4665 容差内）。"""
+    be = FakeBackend(
+        [
+            [
+                _match(
+                    "value",
+                    _mk(
+                        "run-a",
+                        "train.log",
+                        118,
+                        "46.65%",
+                        0.4665,
+                        "Macro F1 = 46.65% | PR-AUC = 49.06%",
+                    ),
+                )
+            ]
+        ]
+    )
+    a = asyncio.run(
+        attribute_value(
+            "0.466",
+            0.466,
+            81,
+            "median OOG similarity 0.466; AUROC 0.835 for separation",
+            be.query,
+            be.judge,
+        )
+    )
+    assert a.status == "ambiguous" and "近似值" in a.reason and a.confidence == 0.0
+    assert be.judge_calls == 0
+
+
+def test_derived_hit_zero_overlap_exempt():
+    """派生命中豁免修复B降级：操作数与草稿零词汇重叠是合法模式
+    （trace-bench d3 实证：真身 2294×0.2 的上下文是中文"实体数"）。"""
+    be = FakeBackend(
+        [
+            [],  # tight miss
+            [],  # widened miss
+            [
+                _match(
+                    "derived-ratio",
+                    _mk("run-a", "a.log", 1, "2,294", 2294.0, "实体数 2294"),
+                    _mk("run-a", "<ratio>", 0, "0.2", 0.2, "分割比例常数"),
+                )
+            ],
+        ]
+    )
+    a = asyncio.run(
+        attribute_value(
+            "459",
+            459.0,
+            1,
+            "The letter claimed 459 test identities",
+            be.query,
+            be.judge,
+        )
+    )
+    assert a.status == "attributed" and a.method == "derived"
+    assert a.confidence == 0.6 and "零重叠" in a.reason
+
+
+def test_judge_pick_source_self_check():
+    """修复D（#33 抽检根因4）：裁判所选候选的来源值与目标不符 → 出处自证失败降级。
+    复刻抽检 [14]：132 被判到不含 132 的进度条行（66.0M 是乘积因子不是出处）。
+    （修复F 后小候选集也打分排序：good 的上下文含草稿词 "median" 排 [0]，
+    bad 零重叠排 [1]——裁判选 [1]=bad 才触发自证失败。）"""
+    bad = _match(
+        "value", _mk("run-a", "a.log", 330, "66.0", 66.0, "66.0M/108M progress")
+    )
+    good = _match("value", _mk("run-b", "b.log", 2, "132", 132.0, "median 132 ms"))
+    be = FakeBackend(
+        [[bad, good]],
+        judge_reply={"index": 1, "confidence": 0.9, "reason": "选错候选"},
+    )
+    a = asyncio.run(
+        attribute_value("132", 132.0, 86, "median 132 ms latency", be.query, be.judge)
+    )
+    assert a.status == "ambiguous" and "自证失败" in a.reason
+
+    # 裁判选对（来源值与目标相符）→ 正常 attributed
+    be2 = FakeBackend(
+        [[bad, good]],
+        judge_reply={"index": 0, "confidence": 0.9, "reason": "选对"},
+    )
+    a2 = asyncio.run(
+        attribute_value("132", 132.0, 86, "median 132 ms latency", be2.query, be2.judge)
+    )
+    assert a2.status == "attributed" and a2.sources[0]["file_path"] == "b.log"
+
+
+def test_derived_refusal_untraceable():
+    """修复E（#33 复检 d7）：派生阶段裁判拒判 → untraceable（拒判语义是
+    "无有效出处"，此时前两级已无直接命中，等价于没找到）。
+    复刻 d7：1840 不在日志，23×80 巧合乘积被裁判否决。"""
+    cands = [
+        _match(
+            "derived-product",
+            _mk("run-a", "a.log", 1, "23", 23.0, "23:5x 时间戳"),
+            _mk("run-a", "b.log", 2, "80.00", 80.0, "K3=80.00"),
+        ),
+        _match(
+            "derived-scale",
+            _mk("run-a", "a.log", 1, "23", 23.0, "23:5x 时间戳"),
+            _mk("run-a", "<constant>", 0, "80", 80.0, "整数倍常数"),
+        ),
+    ]
+    be = FakeBackend(
+        [[], [], cands],  # tight/widened miss → derived hits
+        judge_reply={"index": -1, "confidence": 0, "reason": "候选均为日志时间戳/常数"},
+    )
+    a = asyncio.run(
+        attribute_value(
+            "1840",
+            1840.0,
+            12,
+            "Molecule-disjoint training used 1840 identities",
+            be.query,
+            be.judge,
+        )
+    )
+    assert a.status == "untraceable" and a.method == "derived"
+    assert a.sources == [] and "否决" in a.reason
+
+
+def test_direct_refusal_still_ambiguous():
+    """修复E边界：非派生阶段（直接命中）裁判拒判仍是 ambiguous——值确实
+    存在于日志，语义冲突是真歧义，交人审（不升级为 untraceable）。
+    候选用异值（同值等价类走等价兜底，见 test_judge_rejection_equivalence_fallback）。"""
+    cands = [
+        _match("value", _mk("run-a", "a.log", 1, "0.85", 0.85)),
+        _match("value", _mk("run-b", "b.log", 2, "0.8504", 0.8504)),
+    ]
+    be = FakeBackend(
+        [cands],
+        judge_reply={"index": -1, "confidence": 0, "reason": "gallery 都对不上"},
+    )
+    a = asyncio.run(attribute_value("0.85", 0.85, 7, "acc 0.85", be.query, be.judge))
+    assert a.status == "ambiguous" and "拒判" in a.reason
+
+
+def test_rank_small_set_scored():
+    """修复F（#33 复检 d3 翻转根因）：候选 ≤top_k 时同样打分排序——
+    大操作数 ratio（真身 2294×0.2）必须压过小操作数 scale 噪声（27×17），
+    排序质量与候选数量无关。"""
+    from tracelib import rank_candidates
+
+    scale = _match(
+        "derived-scale",
+        _mk(
+            "run-a", "eval_matrix_run4.log", 18, "27", 27.0, "eval_matrix run @ T21:32"
+        ),
+        _mk("run-a", "<constant>", 0, "17", 17.0, "整数倍常数"),
+    )
+    ratio = _match(
+        "derived-ratio",
+        _mk("run-a", "decimer_qt3045_eval.log", 15, "2,294", 2294.0, "实体数 2294"),
+        _mk("run-a", "<ratio>", 0, "0.2", 0.2, "分割比例常数"),
+    )
+    # Go 推送顺序：scale 在前；两边与草稿词汇均零重叠 → bonus 决胜
+    ranked = rank_candidates(
+        "The letter also claimed 459 test identities.", [scale, ratio]
+    )
+    assert ranked[0]["sources"][0]["file_path"] == "decimer_qt3045_eval.log"
+    assert len(ranked) == 2
+
+
+# ---- #33 复检第三轮：巧合命中的确定性前置过滤 ----
+
+
+def test_int_form_rejects_decimal_source():
+    """整数形态草稿值只接受近整数源值：17 不得归属 "Loss: 17.0022"。"""
+    be = FakeBackend(
+        [
+            [
+                _match(
+                    "value",
+                    _mk(
+                        "run-a",
+                        "train.log",
+                        20,
+                        "17.0022",
+                        17.0022,
+                        ctx="epoch loss row",
+                    ),
+                )
+            ]
+        ]
+    )
+    a = asyncio.run(
+        attribute_value("17", 17.0, 1, "blur kernel 17 extreme", be.query, be.judge)
+    )
+    assert a.status == "untraceable"  # 直接两级被滤、派生无候选
+    assert be.judge_calls == 0
+
+
+def test_int_form_accepts_integer_source():
+    """整数对整数不受影响：2151 → "2151" 正常归属。"""
+    be = FakeBackend(
+        [
+            [
+                _match(
+                    "value",
+                    _mk(
+                        "run-a",
+                        "train.log",
+                        5,
+                        "2151",
+                        2151.0,
+                        ctx="aligned chemical entities pool",
+                    ),
+                )
+            ]
+        ]
+    )
+    a = asyncio.run(
+        attribute_value(
+            "2,151", 2151.0, 1, "chemical entities pool 2151", be.query, be.judge
+        )
+    )
+    assert a.status == "attributed" and a.confidence == 1.0
+
+
+def test_unit_guard_rejects_percent_candidate():
+    """草稿单位 s/ms/GB 时剔除百分数候选："0.72 s" 不得归属 "72.25%"。"""
+    be = FakeBackend(
+        [
+            [
+                _match(
+                    "value",
+                    _mk(
+                        "run-a", "eval.log", 201, "72.25%", 0.7225, ctx="graph r@10 row"
+                    ),
+                )
+            ]
+        ]
+    )
+    a = asyncio.run(
+        attribute_value(
+            "0.72", 0.72, 1, "clean images mean 0.72 s median", be.query, be.judge
+        )
+    )
+    assert a.status == "untraceable"
+    assert be.judge_calls == 0
+
+
+def test_unit_guard_passes_nonpercent_candidate():
+    """单位守卫只挡百分数：带 s 的草稿值仍可归属非百分来源。"""
+    be = FakeBackend(
+        [
+            [
+                _match(
+                    "value",
+                    _mk(
+                        "run-a",
+                        "eval.log",
+                        9,
+                        "0.72",
+                        0.72,
+                        ctx="clean latency seconds row",
+                    ),
+                )
+            ]
+        ]
+    )
+    a = asyncio.run(
+        attribute_value(
+            "0.72", 0.72, 1, "clean latency mean 0.72 s", be.query, be.judge
+        )
+    )
+    assert a.status == "attributed"
+
+
+def test_small_int_zero_overlap_skips_judge():
+    """小整数多候选全零重叠 → ambiguous 且不消耗裁判调用。"""
+    srcs = [
+        _match(
+            "value",
+            _mk("run-a", f"t{i}.log", 11, "10", 10.0, ctx=f"stage one epochs {i}"),
+        )
+        for i in range(3)
+    ]
+    be = FakeBackend([srcs], judge_reply={"index": 0, "confidence": 0.9, "reason": "x"})
+    a = asyncio.run(
+        attribute_value("10", 10.0, 1, "latency about 10 ms on gpu", be.query, be.judge)
+    )
+    assert a.status == "ambiguous"
+    assert be.judge_calls == 0
+
+
+def test_judge_low_confidence_treated_as_rejection():
+    """裁判低置信（<0.5）选择按拒判处理：直接阶段 → ambiguous。
+
+    候选用异值：同值等价类的低置信选择走等价兜底（attributed 警示层），
+    本测试钉的是"候选可区分但裁判拿不准"的 ambiguous 语义。
+    """
+    be = FakeBackend(
+        [
+            [
+                _match(
+                    "value",
+                    _mk("run-a", "a.log", 1, "77.01%", 0.7701, ctx="eval row alpha"),
+                ),
+                _match(
+                    "value",
+                    _mk("run-a", "b.log", 2, "77.04%", 0.7704, ctx="eval row beta"),
+                ),
+            ]
+        ],
+        judge_reply={"index": 0, "confidence": 0.4, "reason": "无法区分"},
+    )
+    a = asyncio.run(
+        attribute_value(
+            "77.01%", 0.7701, 1, "noise extreme alpha beta", be.query, be.judge
+        )
+    )
+    assert a.status == "ambiguous" and "拒判" in a.reason
+
+
+def test_unique_hit_few_terms_gets_warning():
+    """唯一命中但草稿行提不出有效术语（表格行）→ 按零重叠处理：conf 0.6 警示。"""
+    be = FakeBackend(
+        [
+            [
+                _match(
+                    "value",
+                    _mk(
+                        "run-a", "a.log", 265, "80.08%", 0.8008, ctx="macro pr-auc row"
+                    ),
+                )
+            ]
+        ]
+    )
+    a = asyncio.run(
+        attribute_value(
+            "80.08%", 0.8008, 1, "5 (Moderate) & 81.15 & 80.08 \\", be.query, be.judge
+        )
+    )
+    assert a.status == "attributed" and a.confidence == 0.6
+    assert "零重叠" in a.reason
+
+
+def test_judge_rejection_equivalence_fallback():
+    """等价类兜底：裁判拒判但全部候选值精确相等 → 取首位代表，conf 0.6 警示层。"""
+    cands = [
+        _match("value", _mk("run-a", "a.log", 1, "86.57%", 0.8657, ctx="eval row one")),
+        _match("value", _mk("run-a", "b.log", 2, "86.57%", 0.8657, ctx="eval row two")),
+    ]
+    be = FakeBackend(
+        [cands],
+        judge_reply={"index": -1, "confidence": 0, "reason": "语义等价无法唯一确定"},
+    )
+    a = asyncio.run(
+        attribute_value(
+            "86.57%", 0.8657, 1, "clean query set accuracy", be.query, be.judge
+        )
+    )
+    assert a.status == "attributed" and a.confidence == 0.6
+    assert "等价" in a.reason
+
+
+def test_judge_rejection_mixed_values_stays_ambiguous():
+    """候选值不全等（跨刻度/容差带混合）→ 兜底不适用，照常 ambiguous。"""
+    cands = [
+        _match("value", _mk("run-a", "a.log", 1, "83.45%", 0.8345, ctx="eval row one")),
+        _match("value", _mk("run-a", "b.log", 2, "83.50%", 0.8350, ctx="eval row two")),
+    ]
+    be = FakeBackend(
+        [cands], judge_reply={"index": -1, "confidence": 0, "reason": "跨刻度不吻合"}
+    )
+    a = asyncio.run(
+        attribute_value("0.835", 0.835, 1, "oog similarity median", be.query, be.judge)
+    )
+    assert a.status == "ambiguous" and "拒判" in a.reason
+
+
+def test_judge_pick_equivalence_class_capped():
+    """同值等价类的裁判选择压 conf 0.6 警示层（seed37 [7] 实证：等价行间
+    裁判没有值层面判别证据，任何选择都只是代表行）。"""
+    cands = [
+        _match("value", _mk("run-a", "a.log", 1, "88.43%", 0.8843, ctx="eval row one")),
+        _match("value", _mk("run-b", "b.log", 2, "88.43%", 0.8843, ctx="eval row two")),
+    ]
+    be = FakeBackend(
+        [cands], judge_reply={"index": 0, "confidence": 0.9, "reason": "语义吻合"}
+    )
+    a = asyncio.run(
+        attribute_value(
+            "88.43%", 0.8843, 1, "pristine eval row one", be.query, be.judge
+        )
+    )
+    assert a.status == "attributed" and a.confidence == 0.6
+    assert "等价" in a.reason

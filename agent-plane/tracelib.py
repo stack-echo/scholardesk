@@ -17,13 +17,46 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-# 数字本体：[符号] (千分位整数|普通整数)(.小数)(e/E 指数)，可带 % 后缀
-_NUM_RE = re.compile(r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?%?")
+# 数字本体：[符号] (千分位整数|普通整数)(.小数)(e/E 指数)，可带 % 或 LaTeX \% 后缀
+_NUM_RE = re.compile(
+    r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?(?:\\%|%)?"
+)
 # 上下文里数字两侧的引用符不算数字一部分
 _TRIM_RE = re.compile(r"^[\s$€¥]+|[\s.,;:!?)}\]]+$")
 
 SCAN_EXTS = {".log", ".txt", ".json", ".csv", ".md", ".out", ".tsv"}
 MAX_ENTRIES_PER_SCAN = 50000  # 防单个巨型日志撑爆事件流（gRPC 消息上限）
+
+
+# ---- 索引卫生（#33 抽检根因 3：碎片字面误配是假阳性第二大来源） ----
+# 标识符前缀：数字紧跟在字母/@/_/小数点之后 → 是标识符碎片不是数据
+# （R@1 的 1、Apple M3 的 3、embeddings_v3 的 3、_80.pth 的 80、qt3045 的 3045）
+def _is_ident_prefix(proc: str, start: int) -> bool:
+    return start > 0 and (proc[start - 1].isalpha() or proc[start - 1] in "@_.")
+
+
+# 标识符后缀：数字紧跟字母 → 碎片（"5th percentile" 的 5th、"66.0M" 的 M、
+# "耗时 1320s" 的 s、"P99" 若未被前缀规则拦住）
+def _is_ident_suffix(proc: str, end: int) -> bool:
+    return end < len(proc) and proc[end].isalpha()
+
+
+# tqdm 下载进度条整行剔除：66.0M/108M [00:56<00:31, 1.40MB/s]——全部数字都是噪声
+_TQDM_SIZE_RE = re.compile(r"\d+(?:\.\d+)?[KM]B/\d+(?:\.\d+)?[KM]B")
+
+
+def _is_noise_line(line: str) -> bool:
+    return "█" in line or _TQDM_SIZE_RE.search(line) is not None
+
+
+# 训练日志 [Epoch 99] 的 epoch 编号不是数据（同行的 Loss/Tau 保留）
+_EPOCH_RE = re.compile(r"\[Epoch\s*\d+\]")
+
+# 日期/时间戳 span：ISO 日期（可带时间）与 HH:MM(:SS)——span 内数字一律剔除
+# （"2026-10-20T20:35:42" 的年/月/日/时/分/秒都是碎片，永远不是语义出处）
+_DATETIME_RE = re.compile(
+    r"\d{4}-\d{2}-\d{2}(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?|\d{1,2}:\d{2}(?::\d{2})?"
+)
 
 
 @dataclass
@@ -40,12 +73,20 @@ class NumEntry:
 
 
 def normalize(text: str) -> float | None:
-    """原文数字串 → 归一化 float；解析不了返回 None（宁缺毋假）。"""
+    """原文数字串 → 归一化 float；解析不了返回 None（宁缺毋假）。
+
+    百分号两种写法：裸 %（"92.4%"）与 LaTeX 转义 \\%（"82.5\\%"）——
+    后者是 #33 抽检假阴性/幅度错配的根因，抽取丢掉 \\% 会让值放大百倍。
+    """
     t = _TRIM_RE.sub("", text.strip())
     if not t:
         return None
-    is_percent = t.endswith("%")
-    if is_percent:
+    is_percent = False
+    if t.endswith("\\%"):
+        is_percent = True
+        t = t[:-2]
+    elif t.endswith("%"):
+        is_percent = True
         t = t[:-1]
     t = t.replace(",", "")
     try:
@@ -61,23 +102,66 @@ def numbers_equal(a: float, b: float, rel_tol: float = 1e-6) -> bool:
 
 
 def extract_from_text(text: str, file_path: str, run_id: str) -> list[NumEntry]:
-    """从文本抽取全部数字条目（带行号与上下文）。"""
+    """从文本抽取全部数字条目（带行号与上下文）。
+
+    索引卫生（#33 抽检修复 A/C）：
+    - tqdm 进度条整行剔除；[Epoch N] 的 epoch 编号剔除（同行数据保留）
+    - 标识符内数字剔除（R@1 / M3 / v3 / _80.pth / qt3045 / 66.0M / 5th 等碎片）
+    - LaTeX "{,}" 千分位（"1{,}452" → 1452）与 "\\%" 转义百分号支持
+    - 共享百分号传播：A $\\pm$ B\\% → A 也是百分数（"84.77 $\\pm$ 0.82\\%"，
+      LaTeX 习惯百分号只写一次）。不向 [CI 下界, 上界] 传播——日志侧 CI 惯用
+      百分刻度无符号写法（"CI = [74.94, 77.96]"），传播反而打破尺度对齐（#33 复盘）。
+    """
     out: list[NumEntry] = []
     for line_no, line in enumerate(text.splitlines(), 1):
+        if _is_noise_line(line):
+            continue
         ctx = line.strip()[:200]
-        for m in _NUM_RE.finditer(line):
+        proc = _EPOCH_RE.sub("", line).replace("{,}", ",")
+        # 日期/时间戳碎片剔除（#33 复检第二轮实证 [14][17]：seed 42 被判到
+        # "20:35:42" 的秒、seed 2026 被判到 "2026-10-21" 的年）——
+        # 时间戳数字永远不是语义出处，按 span 剔除（同行其他数字保留）。
+        protected = [m.span() for m in _DATETIME_RE.finditer(proc)]
+        # 先收集跨度与百分号标记，再做 ± 传播，最后落 NumEntry
+        found: list[dict] = []
+        for m in _NUM_RE.finditer(proc):
+            if any(m.start() < e and m.end() > s for s, e in protected):
+                continue
+            if _is_ident_prefix(proc, m.start()) or _is_ident_suffix(proc, m.end()):
+                continue
             raw = _TRIM_RE.sub("", m.group(0))
             if not raw or raw in ("+", "-", "."):
                 continue
             v = normalize(raw)
             if v is None:
                 continue
+            found.append(
+                {
+                    "raw": raw,
+                    "value": v,
+                    "start": m.start(),
+                    "end": m.end(),
+                    "percent": raw.endswith("%"),
+                }
+            )
+        # 共享百分号传播：无标记条目若紧邻百分号条目且间隔是 $\pm$ 连接符 → 同属百分对
+        for i in range(len(found) - 1):
+            cur, nxt = found[i], found[i + 1]
+            if cur["percent"] or not nxt["percent"]:
+                continue
+            gap = proc[cur["end"] : nxt["start"]]
+            cleaned = gap.replace("\\pm", "").replace("$", "").replace("\\", "")
+            if "pm" in gap and not re.search(r"[A-Za-z&]", cleaned):
+                cur["value"] /= 100
+                cur["raw"] += "%"
+                cur["percent"] = True
+        for f in found:
             out.append(
                 NumEntry(
                     file_path=file_path,
                     line_no=line_no,
-                    value_text=raw,
-                    value_real=v,
+                    value_text=f["raw"],
+                    value_real=f["value"],
                     context=ctx,
                     run_id=run_id,
                 )
@@ -112,6 +196,65 @@ def scan_dir(root: str | Path, run_id: str | None = None) -> list[NumEntry]:
 TOL_TIGHT = 1e-6  # 阶梯第一级：精确值查
 TOL_LOOSE = 1e-4  # 阶梯第二级：放宽容差 / 派生匹配
 
+# ---- #33 复检第三轮：巧合命中的确定性前置过滤 ----
+# 小整数上界：|v|<=99 的整数是巧合命中重灾区（epoch 数/配置参数无处不在），
+# 多候选全零重叠时不再送裁判（j1 86.57/j3 2502 等大值/小数值不受影响）
+SMALL_INT_MAX = 99
+
+# 草稿整数形态（"17"、"2,151"，不含小数点/指数/百分号）→ 直接匹配只接受近整数源值：
+# 草稿写裸整数说明真值就是整数（计数/参数）；Loss 17.0022 被引成 "17" 不是正常舍入
+_INT_TEXT_RE = re.compile(r"^[+-]?\d[\d,]*$")
+
+
+def _is_int_form(value_text: str) -> bool:
+    return _INT_TEXT_RE.match(value_text.strip()) is not None
+
+
+def _near_int(v: float) -> bool:
+    return abs(v - round(v)) <= 1e-6
+
+
+# 草稿单位提示（span 后紧邻单位词）：时间/存储单位与百分数候选语义互斥
+# （"0.72 s" 不该归属到 "72.25%"；"16 GB" 不该归属到百分行）
+_UNIT_RE = re.compile(r"^\s*\\?\s*(ms|s|gb|mb)\b", re.IGNORECASE)
+
+
+def _draft_unit(draft_context: str, value_text: str) -> str | None:
+    idx = draft_context.find(value_text)
+    if idx < 0:
+        return None
+    m = _UNIT_RE.match(draft_context[idx + len(value_text) :])
+    return m.group(1).lower() if m else None
+
+
+def _unit_conflicts(unit: str | None, source_value_text: str) -> bool:
+    if unit is None:
+        return False
+    return source_value_text.rstrip().endswith("%")
+
+
+def _overlap_any(terms: list[str], srcs: list[dict]) -> bool:
+    """草稿术语与候选上下文是否有重叠。
+
+    术语不足两个时视为零重叠（安全默认，#33 复检第三轮：表格行常常提不出
+    有效术语——"5 (Moderate) & 81.15\\% & ..."——旧逻辑此时跳过护栏直接
+    conf 1.0，80.08→Swin PR-AUC 行就是从这个洞出去的）。
+    """
+    if len(terms) < 2:
+        return False
+    hay = " ".join(
+        (s.get("context", "") + " " + s.get("file_path", "")).lower() for s in srcs
+    )
+    return any(t in hay for t in terms)
+
+
+def _sources_overlap(terms: list[str], srcs: list[dict]) -> bool:
+    return _overlap_any(terms, srcs)
+
+
+def _any_overlap(terms: list[str], matches: list[dict]) -> bool:
+    return any(_overlap_any(terms, m["sources"]) for m in matches)
+
 
 def rounding_rel_tol(value_text: str, value_real: float) -> float:
     """草稿数字的舍入区间转相对容差（#28 真实数据驱动）。
@@ -119,11 +262,15 @@ def rounding_rel_tol(value_text: str, value_real: float) -> float:
     "87.5%" 是 1 位小数 → 真值 ∈ [87.45%, 87.55%)，相对容差 ≈5.7e-4；
     "2502" 是整数 → ±0.5，相对 ≈2e-4（round(2294×0.8)=1835 的真实事故模式）。
     比盲目的固定容差有原则：容差从文本精度推导。
+    LaTeX 转义百分号（"95\\%"，#33 修复 A 后该形态会进 value_text）先去反斜杠。
     """
-    t = value_text.strip().rstrip("%").replace(",", "")
+    t = value_text.strip().rstrip("%").replace("\\", "").replace(",", "")
     mantissa = t.lower().split("e")[0]
     decimals = len(mantissa.split(".")[1]) if "." in mantissa else 0
-    mag = abs(float(t)) if t and t not in ("+", "-", ".") else abs(value_real)
+    try:
+        mag = abs(float(t)) if t and t not in ("+", "-", ".") else abs(value_real)
+    except ValueError:
+        mag = abs(value_real)
     if mag < 1e-12:
         return TOL_TIGHT
     return max(TOL_TIGHT, 0.5 * 10**-decimals / mag)
@@ -167,6 +314,8 @@ async def attribute_value(
     """
     terms = context_terms(draft_context)
     tight = max(TOL_TIGHT, rounding_rel_tol(value_text, value_real))
+    int_form = _is_int_form(value_text)
+    unit = _draft_unit(draft_context, value_text)
     for stage, tol, derived in (
         ("tight", tight, False),
         ("widened", max(TOL_LOOSE, tight), False),
@@ -175,26 +324,84 @@ async def attribute_value(
         matches = await query_fn(value_real, tol, derived, terms if derived else [])
         if not matches:
             continue
+        if not derived:
+            # 第三轮修复（#33 复检）直接阶段的确定性前置过滤：
+            # ① 整数形态草稿值只接受近整数源值（修 17→"Loss: 17.0022" 类容差巧合）
+            # ② 草稿带时间/存储单位时剔除百分数候选（修 "0.72 s"→"72.25%" 类跨量纲）
+            if int_form:
+                matches = [
+                    m
+                    for m in matches
+                    if any(_near_int(s.get("value_real", 0.0)) for s in m["sources"])
+                ]
+            if unit is not None:
+                matches = [
+                    m
+                    for m in matches
+                    if not all(
+                        _unit_conflicts(unit, s.get("value_text", ""))
+                        for s in m["sources"]
+                    )
+                ]
+            if not matches:
+                continue
+            # ③ 小整数多候选且全部零重叠 → 直接 ambiguous 交人审，不送裁判
+            # （修 "~10ms"→"(10 Epochs)" 类：裁判看不到草稿语境，小整数巧合
+            # 密度太高，确认偏置不可信——j1/j3 等大值/有重叠候选不受影响）
+            if (
+                len(matches) > 1
+                and int_form
+                and abs(value_real) <= SMALL_INT_MAX
+                and not _any_overlap(terms, matches)
+            ):
+                return Attribution(
+                    value_text,
+                    value_real,
+                    draft_line,
+                    "ambiguous",
+                    stage,
+                    [s for m in matches for s in m["sources"]],
+                    0.0,
+                    "小整数多候选且上下文零重叠，巧合命中高发区，交人审（零 LLM）",
+                )
         if len(matches) == 1:
             srcs = matches[0]["sources"]
             # 同值异义护栏（KGC-CLIP 实证：头部数字 77.37 的唯一命中是 PR-AUC 行）：
             # 唯一命中但草稿与来源上下文零关键词重叠 → 降置信 + 警示，仍零 LLM
-            if len(terms) >= 2:
-                hay = " ".join(
-                    (s.get("context", "") + " " + s.get("file_path", "")).lower()
-                    for s in srcs
-                )
-                if not any(t in hay for t in terms):
-                    return Attribution(
-                        value_text,
-                        value_real,
-                        draft_line,
-                        "attributed",
-                        stage,
-                        srcs,
-                        0.6,
-                        "唯一命中但上下文零重叠，疑同值异义（零 LLM，建议人工核）",
+            if not _sources_overlap(terms, srcs):
+                if not derived:
+                    # 修复B（#33 抽检根因 2）：直接命中按精确度分级——
+                    # 精确命中（值逐字在源行）：保留警告归属（d6 设计，0.6 降置信）；
+                    # 容差带内近似命中（舍入/放宽）：零重叠即 ambiguous 交人审——
+                    # 0.466→46.65%、0.58→58.03% 这类纯数值接近不得自信归属。
+                    exact = any(
+                        numbers_equal(value_real, s.get("value_real", 0.0), TOL_TIGHT)
+                        for s in srcs
                     )
+                    if not exact:
+                        return Attribution(
+                            value_text,
+                            value_real,
+                            draft_line,
+                            "ambiguous",
+                            stage,
+                            srcs,
+                            0.0,
+                            "唯一命中为容差带内近似值且上下文零重叠，"
+                            "疑同值异义，交人审（零 LLM）",
+                        )
+                # 派生命中豁免降级：操作数与草稿零词汇重叠是合法模式
+                # （trace-bench d3：真身 2294×0.2 的上下文是中文"实体数"）
+                return Attribution(
+                    value_text,
+                    value_real,
+                    draft_line,
+                    "attributed",
+                    stage,
+                    srcs,
+                    0.6,
+                    "唯一命中但上下文零重叠，疑同值异义（零 LLM，建议人工核）",
+                )
             return Attribution(
                 value_text,
                 value_real,
@@ -222,7 +429,69 @@ async def attribute_value(
             idx = int(verdict.get("index", -1))
         except (TypeError, ValueError):
             idx = -2
+        # 越界是结构错误，先于置信下限诊断（否则越界会被下限吞掉丢诊断信息）
+        if idx >= 0 and not (0 <= idx < len(judged)):
+            return Attribution(
+                value_text,
+                value_real,
+                draft_line,
+                "ambiguous",
+                stage,
+                [s for m in matches for s in m["sources"]],
+                0.0,
+                f"裁判选择越界（index={idx}，候选 {len(judged)} 个），交人审",
+            )
+        # 裁判置信下限（#33 复检第三轮）：低置信选择本质是"无法区分却硬选"
+        # （实证：77.01 五候选同值，裁判 conf 0.4 自述"无法区分"仍指了一个）——
+        # 按拒判处理：派生阶段 → untraceable，直接阶段 → ambiguous 交人审。
+        # 下限钉在 0.5 而非更高：j1/j3（等价多行代表选）的合法确认落在 0.5-0.6 档，
+        # 更高下限会把等价类出处整个砍掉（bench 实证）
+        try:
+            jconf = float(verdict.get("confidence", 0.5))
+        except (TypeError, ValueError):
+            jconf = 0.0
+        if idx >= 0 and jconf < 0.5:
+            idx = -1
         if idx == -1:
+            if derived:
+                # 修复E（#33 复检 d7）：派生阶段裁判拒判 = 前两级无直接命中 +
+                # 全部派生候选被否决 → 该数字无任何有效痕迹。
+                # 拒判语义是"候选中没有有效出处"，等价于没找到——untraceable；
+                # 非派生阶段（直接命中被拒）仍 ambiguous：值确实存在于日志，
+                # 语义冲突是真歧义，交人审。
+                return Attribution(
+                    value_text,
+                    value_real,
+                    draft_line,
+                    "untraceable",
+                    stage,
+                    [],
+                    0.0,
+                    f"裁判否决全部派生候选（{len(matches)} 个）："
+                    + str(verdict.get("reason", "候选均不可能是出处"))[:120],
+                )
+            # 等价类兜底（#33 复检第三轮 j1 实证）：裁判面对"同一数值的多行
+            # 等价记录"（同一指标跨 checkpoint/跨 run 的重复表格行）会在
+            # "无法唯一确定"与"选一个代表"之间摇摆，拒判理由与值无关。
+            # 全部候选值精确相等时，任一行都是合法字面出处——取预排序首位
+            # 作代表性出处，conf 0.6 进警示层（报告渲染为存疑，建议人工核）。
+            # 值不全等（跨刻度/容差带混合候选）不适用，照常 ambiguous。
+            judged_srcs = [s for m in judged for s in m["sources"]]
+            if judged_srcs and all(
+                numbers_equal(value_real, s.get("value_real", 0.0), TOL_TIGHT)
+                for s in judged_srcs
+            ):
+                return Attribution(
+                    value_text,
+                    value_real,
+                    draft_line,
+                    "attributed",
+                    f"{stage}-llm",
+                    judged[0]["sources"],
+                    0.6,
+                    "候选为同值等价多行，裁判无法唯一区分，取预排序首位为代表"
+                    "（警示层，建议人工核）：" + str(verdict.get("reason", ""))[:80],
+                )
             return Attribution(
                 value_text,
                 value_real,
@@ -245,6 +514,34 @@ async def attribute_value(
                 f"裁判选择越界（index={idx}，候选 {len(judged)} 个），交人审",
             )
         m = judged[idx]
+        # 修复D（#33 抽检根因 4）：attributed 出处自证——直接归属的
+        # 展示出处必须含该值（容差带内），悬空即降级交人审。
+        if not derived and not any(
+            numbers_equal(value_real, s.get("value_real", 0.0), tol)
+            for s in m["sources"]
+        ):
+            return Attribution(
+                value_text,
+                value_real,
+                draft_line,
+                "ambiguous",
+                stage,
+                [s for m2 in matches for s in m2["sources"]],
+                0.0,
+                "出处自证失败：裁判所选候选的来源值与目标不符，交人审",
+            )
+        # 同值等价类置信上限（#33 复检第三轮 seed37 [7] 实证）：候选值精确相等时
+        # 裁判没有任何值层面的判别证据，选的只能是"代表行"而非"真出处"——
+        # conf 压到 0.6 警示层，报告渲染为存疑。与拒判侧的等价兜底同一原则。
+        judged_srcs = [s for m2 in judged for s in m2["sources"]]
+        conf = float(verdict.get("confidence", 0.5))
+        reason = str(verdict.get("reason", ""))[:200]
+        if judged_srcs and all(
+            numbers_equal(value_real, s.get("value_real", 0.0), TOL_TIGHT)
+            for s in judged_srcs
+        ):
+            conf = min(conf, 0.6)
+            reason = "同值等价多行，为代表性出处（警示层，建议人工核）：" + reason
         return Attribution(
             value_text,
             value_real,
@@ -252,8 +549,8 @@ async def attribute_value(
             "attributed",
             f"{stage}-llm",
             m["sources"],
-            float(verdict.get("confidence", 0.5)),
-            str(verdict.get("reason", ""))[:200],
+            conf,
+            reason,
         )
     return Attribution(
         value_text,
@@ -350,9 +647,13 @@ def rank_candidates(
 
     候选爆炸（如数字 "1" 命中数千条）时，裁判面对全量列表只能拒判；
     先把语义上最相关的 top_k 送进去，其余保留在 ambiguous 的 sources 里交人审。
+
+    排序与候选数量无关（修复F，#33 复检 d3 翻转根因）：曾经候选 ≤top_k 时
+    短路跳过打分，大操作数 bonus 不生效——旧索引候选多触发打分（真身 ratio
+    排第一），新索引只剩 2 个候选时短路让 scale 噪声按推送顺序排第一。
     """
     terms = set(context_terms(draft_line, max_terms=10))
-    if not terms or len(matches) <= top_k:
+    if not terms:
         return matches[:top_k]
 
     def score(m: dict) -> float:

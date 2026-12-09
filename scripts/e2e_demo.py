@@ -88,32 +88,82 @@ def result_of(task_data: dict) -> dict:
     return rj if isinstance(rj, dict) else json.loads(rj)
 
 
+def _derived_expr(value_text: str, sources: list[dict]) -> str:
+    """派生归属渲染为表达式：value ≈ A × B（A 的出处行），合成常数/比例如实标注。"""
+    if not sources:
+        return "—"
+    a = sources[0]
+    a_ref = f"`{Path(a['file_path']).name}:{a['line_no']}`"
+    b = sources[1] if len(sources) > 1 else None
+    if b is None:
+        return a_ref
+    b_loc = b["file_path"]
+    if b_loc == "<constant>":
+        b_desc = f"× {b['value_text']}（整数倍常数，出处待人工确认）"
+    elif b_loc == "<ratio>":
+        b_desc = f"× {b['value_text']}（分割比例常数，协议出处待人工确认）"
+    else:
+        b_desc = f"× `{Path(b_loc).name}:{b['line_no']}`"
+    return f"{value_text} ≈ {a['value_text']} {b_desc}（{a_ref}）"
+
+
 def step(n: int, title: str) -> None:
     print(f"\n{'─' * 60}\n[阶段 {n}] {title}\n{'─' * 60}")
 
 
 def render_trace_report(result: dict) -> Path:
-    """attributions → 溯源报告 md（确定性渲染，零 token）。"""
+    """attributions → 溯源报告 md（确定性渲染，零 token）。
+
+    置信分层（#33 复检第三轮）：内部 status=attributed 且 conf≤0.6 的行
+    （d6 零重叠警示件 / 等价多行代表件）在报告中渲染为"存疑"——系统的
+    归因状态保留最佳猜测出处，但报告标签必须与系统自己表达的确信度对齐，
+    不能把"建议人工核"的线索平铺成"可溯源"断言。
+    """
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     ts = time.strftime("%Y-%m-%d-%H%M%S")
     path = REPORTS_DIR / f"trace-report-{ts}.md"
     atts = result["attributions"]
+
+    def display_status(a: dict) -> str:
+        if a["status"] == "attributed" and float(a.get("confidence", 1.0)) <= 0.6:
+            return "ambiguous"
+        return a["status"]
+
+    n_ok = sum(1 for a in atts if display_status(a) == "attributed")
+    n_warn = sum(
+        1
+        for a in atts
+        if a["status"] == "attributed" and display_status(a) == "ambiguous"
+    )
+    n_amb = sum(1 for a in atts if a["status"] == "ambiguous")
+    n_unt = sum(1 for a in atts if a["status"] == "untraceable")
     lines = [
         f"# 数字溯源报告 {ts}",
         "",
         f"- 草稿数字总数：{result['total']}",
-        f"- 可溯源：{result['attributed']} ｜ 存疑：{result['ambiguous']}"
-        f" ｜ 无法溯源：{result['untraceable']}",
+        (
+            f"- 可溯源：{n_ok} ｜ 存疑：{n_amb + n_warn}"
+            f"（含低置信警示件 {n_warn}，建议人工核） ｜ 无法溯源：{n_unt}"
+        ),
         f"- LLM 归属判断次数：{result['llm_judgments']}（多候选才判断，结果缓存）",
+        "- 状态口径：conf≤0.6 的归属（零重叠警示/等价多行代表）渲染为存疑",
         "",
         "| 数字 | 状态 | 出处 |",
         "|---|---|---|",
     ]
     for a in atts:
         sources = a.get("sources") or []
+        status = display_status(a)
         if a["status"] == "attributed" and sources:
-            s = sources[0]
-            src = f"`{Path(s['file_path']).name}:{s['line_no']}`"
+            method = a.get("method", "")
+            if method.startswith("derived"):
+                # 修复D（#33 抽检根因 4）：派生归属渲染为表达式而非单出处——
+                # 操作数只是乘积因子，当成"出处行"展示就是悬空出处
+                expr = _derived_expr(a["value_text"], sources)
+                src = expr
+            else:
+                s = sources[0]
+                src = f"`{Path(s['file_path']).name}:{s['line_no']}`"
         elif sources:
             cands = "、".join(
                 f"`{Path(s['file_path']).name}:{s['line_no']}`" for s in sources[:3]
@@ -121,7 +171,7 @@ def render_trace_report(result: dict) -> Path:
             src = f"候选 {len(sources)} 个：{cands}"
         else:
             src = "—"
-        lines.append(f"| {a['value_text']} | {a['status']} | {src} |")
+        lines.append(f"| {a['value_text']} | {status} | {src} |")
     lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
     return path

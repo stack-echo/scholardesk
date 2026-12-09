@@ -1,15 +1,15 @@
 # HANDOFF —— 会话/账号交接单
 
 > 新会话第一件事：**读这一个文件**，按"接续口令"执行即可接管。
-> 本文件每次收工前更新"当前状态"一节（其余是稳定的）。最后更新：2026-12-07（W7 进行中）
+> 本文件每次收工前更新"当前状态"一节（其余是稳定的）。最后更新：2026-12-09（#33 修复包收尾，W7 进行中）
 
-## 当前状态（2026-12-07）
+## 当前状态（2026-12-09）
 
-- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜W5 ✅｜W6 对账 ✅（四判据全过）｜**W7 进行中 6/N：#37 只读 Web 面板 ✅｜#42 F10 记忆治理 ✅｜#38 E2E 演示 ✅｜#34 溯源打磨 ✅（含 #47）｜#36 长任务稳定性 ✅（含 #48 三件套）｜#39 README 定稿 ✅**｜**#33 溯源抽检 ❌不达标（严格 20%，4 类根因已立项 A-D，修复后重抽）**
-- **下一个任务**：溯源修复包 A-D（见 evals/reports/trace-spotcheck-2026-12-07.md 修复立项表）→ 新 seed 重跑抽检验证 ≥95% → #40 v1.0.0
-- **断网待办**（GitHub 可达后立即执行）：push 本地两个 commit（95f353e README + 抽检报告）并确认 CI 绿；按修复 A-D 立 4 个 issue；#33 评论 FAIL 结论并保持 open（抽检报告即证据）
-- **⚠️ 口径警告**：demo 报告的"可溯源 133/200"在溯源修复包完成前**不可对外引用**；README 判据③只引用冻结 bench 成绩（core 7/7 + judge 3/3），抽检不达标的事实已在 evals/reports/trace-spotcheck-2026-12-07.md 留档
-- **E2E 演示**：`scripts/e2e_demo.py`（`RW_TOKEN=$(...) python3 scripts/e2e_demo.py`，`--no-watchdog` 跳过 live 解析）；排练全绿：溯源 133/200 可溯源，QA 引证 2/2。**#47 已根修**（0005 迁移唯一索引 + INSERT OR IGNORE），重复跑演示不再需要手动清索引——同 run_id 重复扫描自动幂等跳过
+- **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜W5 ✅｜W6 对账 ✅（四判据全过）｜**W7 进行中 6/N：#37 只读 Web 面板 ✅｜#42 F10 记忆治理 ✅｜#38 E2E 演示 ✅｜#34 溯源打磨 ✅（含 #47）｜#36 长任务稳定性 ✅（含 #48 三件套）｜#39 README 定稿 ✅**｜**#33 溯源抽检 ✅达标（终轮 seed38 严格 95%/剔除噪声 95%，seed39 复核剔除噪声 100%；报告 evals/reports/trace-spotcheck-recheck-2026-12-09.md，等用户关 issue）**
+- **下一个任务**：README E2E 节数字 + docs/demo/e2e-demo.gif 已过时（置信分层渲染改了口径），需重录 demo 并更新 README → #40 v1.0.0
+- **断网待办**（GitHub 可达后立即执行）：push 本地 commit（95f353e README + cd1e578 抽检报告 + 本轮 #33 修复包）并确认 CI 绿；#33 评论复检达标结论（两 seed 数字 + 报告链接 + 残余类说明）
+- **⚠️ 口径已更新**：置信分层渲染后，demo 报告口径为"可溯源（高置信）12 ｜ 存疑 136（含警示件 112）｜ 无法溯源 52"——旧的 133/23/44 不可再引用；README 判据③仍只引用冻结 bench 成绩（core 7/7 + judge 3/3）+ 抽检 ≥95%（剔除噪声）
+- **E2E 演示**：`scripts/e2e_demo.py`（`RW_TOKEN=$(...) python3 scripts/e2e_demo.py`，`--no-watchdog` 跳过 live 解析）；**#47 已根修**（0005 迁移唯一索引 + INSERT OR IGNORE），重复跑演示不再需要手动清索引——同 run_id 重复扫描自动幂等跳过
 - **trace query CLI**：`scripts/trace_query.py <value> [--tol 1e-3]`（RW_TOKEN admin）；百分数直接输原值，多批次重复条目显示层已去重
 - **面板**：`http://127.0.0.1:8080/panel/`（静态壳公开，数据 API admin token 走 localStorage 注入）；新发现三个 bug 已修（cost_ledger 缺迁移 0004 / 定价表 1000 倍单位错 / token_usage 用集成名非 model id）
 - **判据③ 已达标**：trace-bench core 7/7 + judge 3/3（evals/criteria/trace_bench.py，10 题全来自 KGC-CLIP 真实事故；ADR-006 已修订：派生匹配只留乘积族，勿改回和/差）
