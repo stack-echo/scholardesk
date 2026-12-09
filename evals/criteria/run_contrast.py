@@ -159,16 +159,26 @@ for t in tasks:
 tp = sum(r["platform"] for r in rows)
 tb = sum(r["bare"] for r in rows)
 reduction = (1 - tp / tb) * 100 if tb else 0.0
-verdict = "达标" if reduction >= 30 else "不达标"
+# ADR-008 完整性护栏（v1.1）：任一侧 0 token = 测量无效（那侧根本没调 LLM），
+# 不得判定达标/不达标——0 token 算出 -100% 达标是 2026-12-07 假达标事故的根因
+invalid_reason = ""
+if tp == 0:
+    invalid_reason = "平台侧合计 0 token：平台未执行 LLM 调用，本次测量无效"
+elif tb == 0:
+    invalid_reason = "裸侧合计 0 token：对照组未执行 LLM 调用，本次测量无效"
+if invalid_reason:
+    verdict = "INVALID"
+else:
+    verdict = "达标" if reduction >= 30 else "不达标"
 
 report = (
-    f"""# 判据④对照实验报告（{time.strftime("%Y-%m-%d %H:%M")}，issue #43 冻结版首跑）
+    f"""# 判据④对照实验报告（{time.strftime("%Y-%m-%d %H:%M")}，脚本 v1.1 / ADR-008 完整性护栏）
 
 - 模型：{MODEL}；任务集：contrast_tasks.jsonl（5 条，全 L0）
 - 语料指纹：{json.dumps(hashes, ensure_ascii=False)}
 - 平台形态合计：{tp} token；裸形态合计：{tb} token
 - **token 变化：-{reduction:.1f}%**（达标线 ≥30% 降）→ 判定：**{verdict}**
-- 注：本次为冻结验证跑；W6 对账（#30）按同一 harness 复跑
+- {"⚠️ " + invalid_reason if invalid_reason else "完整性护栏：两侧均有真实 LLM 调用，测量有效"}
 
 | 任务 | 论文 | 平台 token | 裸 token |
 |---|---|---|---|
@@ -182,3 +192,6 @@ report = (
 out = f"evals/reports/criteria4-contrast-{time.strftime('%Y-%m-%d')}.md"
 open(out, "w", encoding="utf-8").write(report)
 print(f"\n平台 {tp} vs 裸 {tb}（-{reduction:.1f}%），判定：{verdict}。报告 → {out}")
+if verdict == "INVALID":
+    # ADR-008：测量无效必须让调用方（CI/对账流程）非零感知，不许静默通过
+    raise SystemExit(f"INVALID: {invalid_reason}")
