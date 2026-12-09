@@ -101,7 +101,7 @@ RW_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
 | F8 自动同步 | ✅ | watchdog → 解析 → 索引闭环，丢文件即触发 |
 | F10 记忆治理 | ✅ | 重复/过期/漂移确定性检测 → diff 提案 → HITL 批准执行（信息保留率 100% 的 bench） |
 | 只读面板 | ✅ | 审计 / 成本 / 溯源三个只读端点，面板自己抓出过 3 个生产 bug |
-| F6 引用核验 | ✅ | 存在性核验（CrossRef/arXiv/OpenAlex 三源，零 LLM）+ claim-引用匹配（judge 判支撑度，证据原句可核验） |
+| F6 引用核验 | ✅ | 存在性核验（CrossRef/arXiv/OpenAlex 三源，零 LLM）+ claim-引用匹配（judge 判支撑度，证据原句可核验）+ 扩库（cite/expand：bib → arXiv 源解析 → 下载解析入库，幂等批处理） |
 | F7 写作 | 已砍 | ADR-005：槽位由 F10 记忆治理取代 |
 
 ## 仓库结构

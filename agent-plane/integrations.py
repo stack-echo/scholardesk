@@ -10,6 +10,7 @@ invoke 固定四件事：数据分级校验（§14，越限拒绝并记审计）
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shlex
 import shutil
@@ -234,6 +235,8 @@ class HttpIntegration(Integration):
             return False
 
     async def call(self, tool: str, args: dict[str, Any]) -> CallResult:
+        if tool == "download":
+            return await self._download(args)
         if tool != "get":
             raise IntegrationError(f"{self.name}: unsupported tool {tool!r}")
         import httpx
@@ -257,6 +260,50 @@ class HttpIntegration(Integration):
                     if resp.status_code >= 400:
                         raise IntegrationError(f"{self.name}: HTTP {resp.status_code}")
                     return CallResult(resp.text)
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout) as e:
+                last_exc = e
+                await asyncio.sleep(1.5 * (attempt + 1))
+        raise IntegrationError(f"{self.name}: 重试 3 次仍失败: {last_exc}")
+
+    async def _download(self, args: dict[str, Any]) -> CallResult:
+        """二进制下载落盘（cite/expand 抓论文 PDF）。仍是只读 GET，只是返回体
+        走文件而非内存。dest 由 worker 代码构造（workspace/papers/），不接受
+        LLM 传入——收窄与 get 同理。"""
+        import httpx
+
+        dest = Path(args["dest"])
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            try:
+                async with httpx.AsyncClient(
+                    base_url=self.entry["base_url"],
+                    timeout=float(self.entry.get("timeout_sec", 30)),
+                    follow_redirects=True,
+                    headers={
+                        "User-Agent": self.entry.get("user_agent", "scholardesk/1.0")
+                    },
+                ) as client:
+                    async with client.stream("GET", args["path"]) as resp:
+                        if resp.status_code == 404:
+                            return CallResult("")
+                        if resp.status_code >= 400:
+                            raise IntegrationError(
+                                f"{self.name}: HTTP {resp.status_code}"
+                            )
+                        ctype = resp.headers.get("content-type", "")
+                        content = await resp.aread()  # 论文 PDF 量级 MB，可入内存
+                    await asyncio.to_thread(dest.write_bytes, content)
+                    return CallResult(
+                        json.dumps(
+                            {
+                                "dest": str(dest),
+                                "bytes": len(content),
+                                "content_type": ctype,
+                            },
+                            ensure_ascii=False,
+                        )
+                    )
             except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout) as e:
                 last_exc = e
                 await asyncio.sleep(1.5 * (attempt + 1))

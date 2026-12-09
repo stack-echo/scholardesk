@@ -61,7 +61,7 @@ integrations:
     base_url: "https://export.arxiv.org"
     health_path: "/api/query?search_query=all:a&max_results=1"
     timeout_sec: 30
-    note: "F6a：带 eprint/arXiv id 的条目直查 /api/query?id_list=；与 arxiv-mcp 分工：mcp 管检索下载，本集成只做 id 核验"
+    note: "F6a：带 eprint/arXiv id 的条目直查 /api/query?id_list=；F6b 扩库：cite/expand 经 download 工具抓 /pdf/{id}；与 arxiv-mcp 分工：mcp 管检索下载，本集成管 id 核验与定向抓取"
   - name: openalex
     kind: http
     status: enabled      # 试用通过，笔记 docs/competitive/trial-crossref-arxiv-api.md

@@ -470,3 +470,142 @@ def test_classify_author_contradiction_blocks_verified():
     )
     assert v.status == "mismatch"
     assert any("Smith" in n for n in v.notes)
+
+
+# ---- 扩库解析（cite/expand）：resolve_oa_arxiv ----
+
+OPENALEX_WITH_ARXIV = {
+    "results": [
+        {
+            "display_name": "Attention Is All You Need",
+            "publication_year": 2017,
+            "doi": None,
+            "id": "https://openalex.org/W2102860839",
+            "authorships": [{"author": {"display_name": "Ashish Vaswani"}}],
+            "locations": [{"landing_page_url": "https://arxiv.org/abs/1706.03762"}],
+        }
+    ]
+}
+
+
+def test_parse_openalex_items_extracts_arxiv_id():
+    """OpenAlex locations 里的 arXiv 链接要解析出来（扩库找下载源的依据）。"""
+    import json
+
+    items = citeverify.parse_openalex_items(json.dumps(OPENALEX_WITH_ARXIV))
+    assert items[0]["arxiv_id"] == "1706.03762"
+
+
+def test_resolve_bib_eprint_verified():
+    e = RefEntry(
+        "k",
+        "Learning transferable visual models from natural language supervision",
+        ["Radford"],
+        2021,
+        "",
+        arxiv_id="2103.00020",
+    )
+    fetch = _fake_fetch_factory(
+        {
+            ("arxiv", "2103.00020"): (
+                "2103.00020",
+                citeverify.parse_arxiv_feed(ARXIV_FEED),
+            )
+        }
+    )
+    arxiv_id, why = asyncio.run(citeverify.resolve_oa_arxiv(e, fetch))
+    assert arxiv_id == "2103.00020"
+    assert "直查印证" in why
+
+
+def test_resolve_bib_eprint_wrong_falls_back_to_bibliographic():
+    """bib 的 arXiv id 抄错（KG-BERT 实测场景）→ 不抓错论文，回退书目检索找正确版本。"""
+    e = RefEntry(
+        "k",
+        "Attention is all you need",
+        ["Vaswani"],
+        2017,
+        "",
+        arxiv_id="1902.02571",  # 抄错的 id：直查返回泥炭地论文
+    )
+    import json
+
+    peatland = {
+        "title": "Greenhouse gas balance of forestry-drained peatlands",
+        "families": ["Ojanen"],
+        "year": 2019,
+        "arxiv_id": "1902.02571",
+    }
+
+    async def fetch(kind, entry):
+        if kind == "arxiv":
+            return "1902.02571", [peatland]
+        return "", citeverify.parse_openalex_items(json.dumps(OPENALEX_WITH_ARXIV))
+
+    arxiv_id, why = asyncio.run(citeverify.resolve_oa_arxiv(e, fetch))
+    assert arxiv_id == "1706.03762"
+    assert "OpenAlex" in why
+
+
+def test_resolve_no_oa_source_returns_none():
+    """候选命中但无 arXiv 源（闭源期刊）→ None，如实报告，不硬抓。"""
+    import json
+
+    e = RefEntry("k", "Attention is all you need", ["Vaswani"], 2017, "")
+    payload = {
+        "results": [
+            {
+                "display_name": "Attention Is All You Need",
+                "publication_year": 2017,
+                "doi": "10.5555/3295222.3295349",
+                "authorships": [{"author": {"display_name": "Ashish Vaswani"}}],
+            }
+        ]
+    }
+
+    async def fetch(kind, entry):
+        return "", citeverify.parse_openalex_items(json.dumps(payload))
+
+    arxiv_id, why = asyncio.run(citeverify.resolve_oa_arxiv(e, fetch))
+    assert arxiv_id is None
+    assert "无 arXiv" in why
+
+
+def test_resolve_no_candidate_returns_none():
+    e = RefEntry(
+        "k", "Quantum Entanglement Improves Gradient Descent", ["Smith"], 2024, ""
+    )
+
+    async def fetch(kind, entry):
+        return "", []
+
+    arxiv_id, why = asyncio.run(citeverify.resolve_oa_arxiv(e, fetch))
+    assert arxiv_id is None
+    assert "无候选" in why
+
+
+def test_resolve_prefers_arxiv_bearing_candidate_over_higher_score():
+    """扩库实测（2026-12-09）：he2016deep 的 CrossRef 候选（无 arXiv 链接）总分
+    赢过 OpenAlex 同文候选（有 arXiv 源）——旧逻辑取总分最高者然后误报
+    "无开放获取源"。修复：达标候选中优先取带 arXiv 源的。"""
+    e = RefEntry("k", "Deep residual learning for image recognition", ["He"], 2016, "")
+    crossref_c = {  # 作者+年份双印证，总分高，但无 arXiv 源
+        "title": "Deep Residual Learning for Image Recognition",
+        "families": ["He"],
+        "year": 2016,
+        "doi": "10.1109/CVPR.2016.90",
+    }
+    openalex_c = {  # 无年份印证，总分略低，但带 arXiv 源
+        "title": "Deep Residual Learning for Image Recognition",
+        "families": ["He"],
+        "year": None,
+        "doi": "",
+        "arxiv_id": "1512.03385",
+    }
+
+    async def fetch(kind, entry):
+        return "", [crossref_c, openalex_c]
+
+    arxiv_id, why = asyncio.run(citeverify.resolve_oa_arxiv(e, fetch))
+    assert arxiv_id == "1512.03385"
+    assert "OpenAlex" in why

@@ -320,12 +320,16 @@ def parse_openalex_items(text: str) -> list[dict]:
             if words:
                 families.append(words[-1])
         doi = (item.get("doi") or "").replace("https://doi.org/", "")
+        # 开放获取源：OpenAlex 的 locations/ids 里常带 arXiv 链接（扩库用，
+        # cite/expand 据此找到可下载的 PDF）。json 全文正则，取首个命中。
+        arxiv_m = _ARXIV_RE.search(json.dumps(item))
         out.append(
             {
                 "title": item.get("display_name") or "",
                 "families": families,
                 "year": item.get("publication_year"),
                 "doi": doi or (item.get("id") or ""),
+                "arxiv_id": arxiv_m.group(1) if arxiv_m else None,
             }
         )
     return out
@@ -510,6 +514,52 @@ async def verify_entry(entry: RefEntry, fetch) -> Verdict:
 
 async def verify_entries(entries: list[RefEntry], fetch) -> list[Verdict]:
     return [await verify_entry(e, fetch) for e in entries]
+
+
+# ---- 扩库解析：为条目找可开放获取的 arXiv 源（cite/expand 用） ----
+
+RESOLVE_SIM_THRESHOLD = 0.80  # 与 classify 的 mismatch 线一致：确认是同一篇才抓
+
+
+async def resolve_oa_arxiv(entry: RefEntry, fetch) -> tuple[str | None, str]:
+    """解析条目对应的 arXiv id（用于下载全文入库）。返回 (arxiv_id|None, 诊断)。
+
+    纪律与 verify_entry 同源：bib 自带的 arXiv id 不盲信（真实文献表实测有
+    抄错的 id），直查印证标题（sim≥0.80）才采信；id 失效则回退书目检索，
+    从 OpenAlex 候选里取带 arXiv 源者。两处阈值相同，证据可复核。
+    """
+    if not entry.title:
+        return None, "无标题，无法解析"
+    if entry.arxiv_id:
+        _, candidates = await fetch("arxiv", entry)
+        if candidates:
+            best = max(candidates, key=lambda c: _candidate_score(entry, c))
+            sim = title_similarity(entry.title, best["title"])
+            if sim >= RESOLVE_SIM_THRESHOLD:
+                return entry.arxiv_id, f"bib eprint 直查印证（sim {sim:.2f}）"
+        # id 抄错或失效：不抓错论文，回退书目检索找正确版本
+    _, biblio = await fetch("crossref", entry)
+    if not biblio:
+        return None, "书目检索无候选"
+    # 达标候选里优先取带 arXiv 源的：同一篇论文 CrossRef（无 arXiv 链接）和
+    # OpenAlex（有）各出一条候选，总分最高的未必是可抓的（实测：he2016deep
+    # CrossRef 候选赢分但无源，OpenAlex 同文候选有源，差点误报"无开放获取"）
+    ok = [
+        c
+        for c in biblio
+        if title_similarity(entry.title, c["title"]) >= RESOLVE_SIM_THRESHOLD
+    ]
+    if not ok:
+        best = max(biblio, key=lambda c: _candidate_score(entry, c))
+        sim = title_similarity(entry.title, best["title"])
+        return None, f"最相近候选 sim {sim:.2f} 不达标"
+    with_arxiv = [c for c in ok if c.get("arxiv_id")]
+    if not with_arxiv:
+        best = max(ok, key=lambda c: _candidate_score(entry, c))
+        return None, f"《{best['title'][:40]}》无 arXiv 开放获取源"
+    best = max(with_arxiv, key=lambda c: _candidate_score(entry, c))
+    sim = title_similarity(entry.title, best["title"])
+    return best["arxiv_id"], f"书目检索命中 OpenAlex arXiv 源（sim {sim:.2f}）"
 
 
 # ---- 报告渲染（确定性，零 token；口径同 F4 报告） ----

@@ -41,6 +41,7 @@ import tracelib
 from integrations import (  # noqa: F401  (check_data_level/DataLevelViolation 供测试复用)
     DATA_LEVEL_ORDER,
     DataLevelViolation,
+    IntegrationError,
     IntegrationHub,
     check_data_level,
 )
@@ -1142,6 +1143,117 @@ async def run_cite_match(
     )
 
 
+async def run_cite_expand(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """F6b 扩库：把 .bib 里"实存且有 arXiv 开放获取源"的被引论文抓进库。
+
+    链路：解析 bib → 逐条解析 arXiv 源（resolve_oa_arxiv，bib id 不盲信、
+    书目检索兜底）→ arxiv-api download 落 PDF → 复用 F2 解析段（mineru 主/
+    docling 备）→ BM25 索引。全程过统一接入层（L0 公开论文），审计免费获得。
+    幂等：md 已在库则跳过；重跑安全。
+    """
+    import citeverify
+
+    raw = task.args["path"]
+    path = Path(raw)
+    if not path.is_absolute():
+        path = Path(__file__).parent.parent / raw
+    path = path.resolve()
+    if not path.exists():
+        raise RuntimeError(f"cite/expand: 文件不存在 {path}")
+
+    entries = citeverify.parse_bib(path)
+    if not entries:
+        raise RuntimeError(f"cite/expand: {path.name} 解析出 0 条参考文献")
+    sink.progress(f"解析出 {len(entries)} 条，逐条解析 arXiv 源", 10)
+
+    fetch = await _cite_fetch(hub, sink)
+    WORKSPACE_PAPERS.mkdir(parents=True, exist_ok=True)
+    expanded: list[dict[str, Any]] = []
+    skipped: list[dict[str, str]] = []
+    already = 0
+    for i, entry in enumerate(entries):
+        try:
+            arxiv_id, why = await citeverify.resolve_oa_arxiv(entry, fetch)
+        except IntegrationError as e:
+            # 批处理语义：单条网络失败不该炸掉整批——记跳过继续，报告里可见
+            skipped.append({"key": entry.key, "reason": f"解析源网络失败: {e}"})
+            continue
+        if arxiv_id is None:
+            skipped.append({"key": entry.key, "reason": why})
+            continue
+        md_path = WORKSPACE_PAPERS / f"{arxiv_id}.md"
+        if md_path.exists():
+            already += 1
+            continue
+        pdf_path = WORKSPACE_PAPERS / f"{arxiv_id}.pdf"
+        try:
+            if not pdf_path.exists():
+                await asyncio.sleep(CITE_RATE_LIMIT_SEC)
+                res = await hub.invoke(
+                    "arxiv-api",
+                    "download",
+                    {"path": f"/pdf/{arxiv_id}", "dest": str(pdf_path)},
+                    sink,
+                    data_level="L0",
+                )
+                if not res.text:  # 404：id 实存但 PDF 不可得（罕见）
+                    skipped.append({"key": entry.key, "reason": f"{arxiv_id} PDF 404"})
+                    continue
+            record = await _parse_pdf_to_md(str(pdf_path), "L0", hub, sink)
+            n = index_paper_md(Path(record["md_path"]))
+        except (IntegrationError, RuntimeError) as e:
+            skipped.append(
+                {"key": entry.key, "reason": f"{arxiv_id} 下载/解析失败: {e}"}
+            )
+            continue
+        expanded.append(
+            {
+                "key": entry.key,
+                "arxiv_id": arxiv_id,
+                "via": why,
+                "engine": record["engine"],
+                "chunks": n,
+            }
+        )
+        sink.progress(
+            f"入库 {arxiv_id}（{i + 1}/{len(entries)}）",
+            10 + 85 * (i + 1) // len(entries),
+        )
+
+    ts = time.strftime("%Y-%m-%d-%H%M%S")
+    reports = Path(__file__).parent.parent / "workspace" / "reports"
+    reports.mkdir(parents=True, exist_ok=True)
+    report_path = reports / f"cite-expand-{ts}.md"
+    lines = [
+        f"# 扩库报告 {ts}",
+        "",
+        f"- 文献表：{path.name}（{len(entries)} 条）",
+        f"- 新入库：{len(expanded)} ｜ 已在库：{already} ｜ 跳过：{len(skipped)}",
+        "",
+        "## 新入库",
+        *[
+            f"- `{e['arxiv_id']}` ← {e['key']}（{e['via']}，{e['engine']}）"
+            for e in expanded
+        ],
+        "",
+        "## 跳过",
+        *[f"- {s['key']}：{s['reason']}" for s in skipped],
+    ]
+    report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return json.dumps(
+        {
+            "total": len(entries),
+            "expanded": len(expanded),
+            "already": already,
+            "skipped": skipped,
+            "report": str(report_path),
+        },
+        ensure_ascii=False,
+    )
+
+
 async def run_scene(
     task: task_pb2.TaskRequest,
     hub: IntegrationHub,
@@ -1176,6 +1288,8 @@ async def run_scene(
         return await run_cite_verify(task, hub, sink)
     if task.scene == "cite" and task.action == "match":
         return await run_cite_match(task, hub, sink)
+    if task.scene == "cite" and task.action == "expand":
+        return await run_cite_expand(task, hub, sink)
     raise RuntimeError(f"unknown scene/action: {task.scene}/{task.action}")
 
 
