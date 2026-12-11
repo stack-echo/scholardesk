@@ -6,7 +6,7 @@
 ## 当前状态（2026-12-09）
 
 - **进度**：W1 ✅ W2 ✅（v0.1.0）｜W3 ✅｜W4 ✅（v0.2.0）｜补债包全清（#43 #44 #45）｜W5 ✅｜W6 对账 ✅（四判据全过）｜W7 ✅ 全清（#37 #42 #38 #34 #36 #39 + #33 修复包达标）｜**W8 ✅ 全清：#40 v1.0.0｜#33/#35｜#32 F6（ADR-007）｜#46 护栏（ADR-008）｜#41 口径表｜v1.1.0 已发布｜F6b 扩库（cite/expand）✅**
-- **下一个任务**：无阻塞项。停车场：xu2026maker 重跑扩库（OpenAlex 429 残留一条）
+- **下一个任务**：无阻塞项。停车场全清（xu2026maker 归因：SSRN 预印本不在 arXiv，正确拒绝）
 - **F6 增量核验 ✅（2026-12-11）**：watchdog 对 .tex/.bib 变更自动 cite/verify（_cite_verify_core 共用核；exts 已补 .tex/.bib）；冒烟 3/2/1 全中
 - **重启注意**：机器重启后 redis 需重起、/tmp/rwcp 会被系统清理需 `cd control-plane && go build -o /tmp/rwcp ./cmd/control-plane` 重建，然后才是 worker
 - **F6b 扩库战果**：64 条 bib → 39 篇入库（61%）；跳过 25 条全部"正确地抓不到"（19 闭源无 arXiv 源 / 5 相似度不达标与 F6a 判定咬合 / 1 OpenAlex 429）。复测 cite/match：未核验 48→24，在库覆盖 3→27/51；**抓出真实"相反"引用 1 条**（line 145 把 MolScribe 归入"自回归文本解码"，其摘要明写 image-to-graph——judge 判相反经人工核实正确）
