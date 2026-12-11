@@ -1,0 +1,360 @@
+test417=417  G417=417  G2237=2237  G2294=2294  G436old=436
+====================================================================================================
+eval_matrix run @ 2026-10-20T20:41:11
+galleries: G417=417, G2237=2237, G2294=2294, G436old=436
+checkpoint                                   query      gallery           R@1_all  R@1_res  R@5_all R@10_all       n/nres
+-------------------------------------------------------------------------------------------------------------------------
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q417clean  G417/graph         67.39%   67.39%   84.65%   87.53% 417/  417
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q417clean  G2237/graph        40.29%   40.29%   72.90%   81.06% 417/  417
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q417clean  G2294/graph        40.29%   40.29%   72.66%   81.06% 417/  417
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q417clean  G436old/graph      14.39%   68.18%   17.75%   18.47% 417/   88
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q2502aug   G417/graph         23.62%   23.62%   45.84%   53.32% 2502/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q2502aug   G2237/graph        10.83%   10.83%   26.54%   34.53% 2502/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q2502aug   G2294/graph        10.83%   10.83%   26.34%   34.29% 2502/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q2502aug   G436old/graph       5.24%   24.81%   10.51%   12.15% 2502/  528
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q2919all   G417/graph         29.87%   29.87%   51.39%   58.20% 2919/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q2919all   G2237/graph        15.04%   15.04%   33.13%   41.14% 2919/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q2919all   G2294/graph        15.04%   15.04%   32.96%   40.97% 2919/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth Q2919all   G436old/graph       6.54%   31.01%   11.55%   13.05% 2919/  616
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT3045all  G417/graph         30.48%   31.79%   50.67%   56.68% 3045/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT3045all  G2237/graph        14.68%   15.31%   32.28%   40.82% 3045/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT3045all  G2294/graph        14.65%   15.28%   32.25%   40.76% 3045/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT3045all  G436old/graph       6.31%   31.17%   10.97%   12.51% 3045/  616
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT2610aug  G417/graph         24.79%   25.86%   45.59%   52.15% 2610/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT2610aug  G2237/graph        10.69%   11.15%   26.05%   34.75% 2610/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT2610aug  G2294/graph        10.65%   11.11%   26.02%   34.60% 2610/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT2610aug  G436old/graph       5.06%   25.00%    9.96%   11.65% 2610/  528
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT435clean G417/graph         64.60%   67.39%   81.15%   83.91% 435/  417
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT435clean G2237/graph        38.62%   40.29%   69.89%   77.70% 435/  417
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT435clean G2294/graph        38.62%   40.29%   69.66%   77.70% 435/  417
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth QT435clean G436old/graph      13.79%   68.18%   17.01%   17.70% 435/   88
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O436clean  G417/graph         14.22%   70.45%   17.20%   18.12% 436/   88
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O436clean  G2237/graph        34.40%   34.72%   66.97%   77.29% 436/  432
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O436clean  G2294/graph        34.40%   34.40%   66.74%   76.83% 436/  436
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O436clean  G436old/graph      60.09%   60.09%   83.03%   86.24% 436/  436
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O2616aug   G417/graph          5.62%   27.84%   10.74%   11.70% 2616/  528
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O2616aug   G2237/graph        10.55%   10.65%   25.88%   33.52% 2616/ 2592
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O2616aug   G2294/graph        10.55%   10.55%   25.88%   33.37% 2616/ 2616
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O2616aug   G436old/graph      22.52%   22.52%   44.34%   51.80% 2616/ 2616
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O3052all   G417/graph          6.85%   33.93%   11.66%   12.61% 3052/  616
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O3052all   G2237/graph        13.96%   14.09%   31.75%   39.74% 3052/ 3024
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O3052all   G2294/graph        13.96%   13.96%   31.72%   39.61% 3052/ 3052
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O3052all   G436old/graph      27.88%   27.88%   49.87%   56.75% 3052/ 3052
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O448raw    G417/graph         13.39%   68.18%   16.96%   17.63% 448/   88
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O448raw    G2237/graph        36.16%   36.16%   70.31%   79.69% 448/  448
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O448raw    G2294/graph        36.16%   36.16%   70.09%   79.24% 448/  448
+checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth O448raw    G436old/graph      60.27%   62.50%   83.93%   86.61% 448/  432
+[checkpoints/local_extra/kgc_clip_pretrained_resnet_50_best.pth] 耗时 192s (strict ok)
+-------------------------------------------------------------------------------------------------------------------------
+src/kgc_clip_v2_best_50.pth                  Q417clean  G417/graph         86.81%   86.81%   88.01%   88.97% 417/  417
+src/kgc_clip_v2_best_50.pth                  Q417clean  G2237/graph        82.97%   82.97%   87.05%   87.29% 417/  417
+src/kgc_clip_v2_best_50.pth                  Q417clean  G2294/graph        82.97%   82.97%   87.05%   87.29% 417/  417
+src/kgc_clip_v2_best_50.pth                  Q417clean  G436old/graph      18.23%   86.36%   18.47%   18.47% 417/   88
+src/kgc_clip_v2_best_50.pth                  Q2502aug   G417/graph         86.29%   86.29%   87.49%   88.69% 2502/ 2502
+src/kgc_clip_v2_best_50.pth                  Q2502aug   G2237/graph        83.81%   83.81%   86.57%   86.85% 2502/ 2502
+src/kgc_clip_v2_best_50.pth                  Q2502aug   G2294/graph        83.57%   83.57%   86.65%   86.85% 2502/ 2502
+src/kgc_clip_v2_best_50.pth                  Q2502aug   G436old/graph      18.07%   85.61%   18.75%   18.98% 2502/  528
+src/kgc_clip_v2_best_50.pth                  Q2919all   G417/graph         86.30%   86.30%   87.53%   88.69% 2919/ 2919
+src/kgc_clip_v2_best_50.pth                  Q2919all   G2237/graph        83.73%   83.73%   86.64%   86.91% 2919/ 2919
+src/kgc_clip_v2_best_50.pth                  Q2919all   G2294/graph        83.49%   83.49%   86.67%   86.91% 2919/ 2919
+src/kgc_clip_v2_best_50.pth                  Q2919all   G436old/graph      18.09%   85.71%   18.71%   18.91% 2919/  616
+src/kgc_clip_v2_best_50.pth                  QT3045all  G417/graph         81.71%   85.23%   83.58%   84.47% 3045/ 2919
+src/kgc_clip_v2_best_50.pth                  QT3045all  G2237/graph        76.78%   80.10%   82.40%   82.89% 3045/ 2919
+src/kgc_clip_v2_best_50.pth                  QT3045all  G2294/graph        76.68%   79.99%   82.36%   82.89% 3045/ 2919
+src/kgc_clip_v2_best_50.pth                  QT3045all  G436old/graph      16.98%   83.93%   17.77%   18.10% 3045/  616
+src/kgc_clip_v2_best_50.pth                  QT2610aug  G417/graph         81.46%   84.97%   83.49%   84.37% 2610/ 2502
+src/kgc_clip_v2_best_50.pth                  QT2610aug  G2237/graph        76.28%   79.58%   82.18%   82.80% 2610/ 2502
+src/kgc_clip_v2_best_50.pth                  QT2610aug  G2294/graph        76.17%   79.46%   82.22%   82.80% 2610/ 2502
+src/kgc_clip_v2_best_50.pth                  QT2610aug  G436old/graph      16.90%   83.52%   17.78%   18.12% 2610/  528
+src/kgc_clip_v2_best_50.pth                  QT435clean G417/graph         83.22%   86.81%   84.37%   85.29% 435/  417
+src/kgc_clip_v2_best_50.pth                  QT435clean G2237/graph        80.00%   83.45%   83.45%   83.68% 435/  417
+src/kgc_clip_v2_best_50.pth                  QT435clean G2294/graph        79.54%   82.97%   83.22%   83.68% 435/  417
+src/kgc_clip_v2_best_50.pth                  QT435clean G436old/graph      17.47%   86.36%   17.70%   17.70% 435/   88
+src/kgc_clip_v2_best_50.pth                  O436clean  G417/graph         17.66%   87.50%   17.89%   18.35% 436/   88
+src/kgc_clip_v2_best_50.pth                  O436clean  G2237/graph        86.01%   86.81%   89.22%   89.22% 436/  432
+src/kgc_clip_v2_best_50.pth                  O436clean  G2294/graph        86.93%   86.93%   89.68%   89.91% 436/  436
+src/kgc_clip_v2_best_50.pth                  O436clean  G436old/graph      88.76%   88.76%   90.83%   92.20% 436/  436
+src/kgc_clip_v2_best_50.pth                  O2616aug   G417/graph         17.62%   87.31%   17.85%   18.16% 2616/  528
+src/kgc_clip_v2_best_50.pth                  O2616aug   G2237/graph        86.47%   87.27%   88.88%   89.22% 2616/ 2592
+src/kgc_clip_v2_best_50.pth                  O2616aug   G2294/graph        86.81%   86.81%   89.33%   89.91% 2616/ 2616
+src/kgc_clip_v2_best_50.pth                  O2616aug   G436old/graph      88.46%   88.46%   90.67%   91.44% 2616/ 2616
+src/kgc_clip_v2_best_50.pth                  O3052all   G417/graph         17.63%   87.34%   17.86%   18.18% 3052/  616
+src/kgc_clip_v2_best_50.pth                  O3052all   G2237/graph        86.37%   87.17%   88.79%   89.15% 3052/ 3024
+src/kgc_clip_v2_best_50.pth                  O3052all   G2294/graph        86.73%   86.73%   89.32%   89.91% 3052/ 3052
+src/kgc_clip_v2_best_50.pth                  O3052all   G436old/graph      88.50%   88.50%   90.69%   91.51% 3052/ 3052
+src/kgc_clip_v2_best_50.pth                  O448raw    G417/graph         17.19%   87.50%   17.19%   17.86% 448/   88
+src/kgc_clip_v2_best_50.pth                  O448raw    G2237/graph        75.00%   75.00%   81.03%   81.92% 448/  448
+src/kgc_clip_v2_best_50.pth                  O448raw    G2294/graph        75.22%   75.22%   81.03%   82.14% 448/  448
+src/kgc_clip_v2_best_50.pth                  O448raw    G436old/graph      79.46%   82.41%   83.26%   85.04% 448/  432
+[src/kgc_clip_v2_best_50.pth] 耗时 198s (strict ok)
+-------------------------------------------------------------------------------------------------------------------------
+src/kgc_clip_v2_best_aug.pth                 Q417clean  G417/graph         86.33%   86.33%   88.25%   89.93% 417/  417
+src/kgc_clip_v2_best_aug.pth                 Q417clean  G2237/graph        83.45%   83.45%   86.57%   86.81% 417/  417
+src/kgc_clip_v2_best_aug.pth                 Q417clean  G2294/graph        83.45%   83.45%   86.57%   86.81% 417/  417
+src/kgc_clip_v2_best_aug.pth                 Q417clean  G436old/graph      17.99%   85.23%   18.47%   18.94% 417/   88
+src/kgc_clip_v2_best_aug.pth                 Q2502aug   G417/graph         86.65%   86.65%   88.09%   89.57% 2502/ 2502
+src/kgc_clip_v2_best_aug.pth                 Q2502aug   G2237/graph        84.53%   84.53%   86.65%   86.93% 2502/ 2502
+src/kgc_clip_v2_best_aug.pth                 Q2502aug   G2294/graph        84.53%   84.53%   86.57%   86.77% 2502/ 2502
+src/kgc_clip_v2_best_aug.pth                 Q2502aug   G436old/graph      18.03%   85.42%   18.59%   18.75% 2502/  528
+src/kgc_clip_v2_best_aug.pth                 Q2919all   G417/graph         86.64%   86.64%   88.08%   89.62% 2919/ 2919
+src/kgc_clip_v2_best_aug.pth                 Q2919all   G2237/graph        84.41%   84.41%   86.67%   86.95% 2919/ 2919
+src/kgc_clip_v2_best_aug.pth                 Q2919all   G2294/graph        84.38%   84.38%   86.57%   86.74% 2919/ 2919
+src/kgc_clip_v2_best_aug.pth                 Q2919all   G436old/graph      18.05%   85.55%   18.60%   18.81% 2919/  616
+src/kgc_clip_v2_best_aug.pth                 QT3045all  G417/graph         81.58%   85.10%   83.91%   85.22% 3045/ 2919
+src/kgc_clip_v2_best_aug.pth                 QT3045all  G2237/graph        77.04%   80.37%   82.36%   82.73% 3045/ 2919
+src/kgc_clip_v2_best_aug.pth                 QT3045all  G2294/graph        77.14%   80.47%   82.56%   82.99% 3045/ 2919
+src/kgc_clip_v2_best_aug.pth                 QT3045all  G436old/graph      16.98%   83.93%   17.83%   18.13% 3045/  616
+src/kgc_clip_v2_best_aug.pth                 QT2610aug  G417/graph         81.38%   84.89%   83.79%   85.06% 2610/ 2502
+src/kgc_clip_v2_best_aug.pth                 QT2610aug  G2237/graph        76.55%   79.86%   82.26%   82.64% 2610/ 2502
+src/kgc_clip_v2_best_aug.pth                 QT2610aug  G2294/graph        76.67%   79.98%   82.45%   82.99% 2610/ 2502
+src/kgc_clip_v2_best_aug.pth                 QT2610aug  G436old/graph      16.93%   83.71%   17.85%   18.12% 2610/  528
+src/kgc_clip_v2_best_aug.pth                 QT435clean G417/graph         82.76%   86.33%   84.60%   86.21% 435/  417
+src/kgc_clip_v2_best_aug.pth                 QT435clean G2237/graph        80.00%   83.45%   82.99%   83.22% 435/  417
+src/kgc_clip_v2_best_aug.pth                 QT435clean G2294/graph        80.00%   83.45%   82.99%   83.22% 435/  417
+src/kgc_clip_v2_best_aug.pth                 QT435clean G436old/graph      17.24%   85.23%   17.70%   18.16% 435/   88
+src/kgc_clip_v2_best_aug.pth                 O436clean  G417/graph         17.89%   88.64%   18.12%   18.35% 436/   88
+src/kgc_clip_v2_best_aug.pth                 O436clean  G2237/graph        85.78%   86.57%   88.99%   88.99% 436/  432
+src/kgc_clip_v2_best_aug.pth                 O436clean  G2294/graph        86.47%   86.47%   89.45%   89.91% 436/  436
+src/kgc_clip_v2_best_aug.pth                 O436clean  G436old/graph      88.53%   88.53%   90.14%   92.20% 436/  436
+src/kgc_clip_v2_best_aug.pth                 O2616aug   G417/graph         17.62%   87.31%   17.97%   18.43% 2616/  528
+src/kgc_clip_v2_best_aug.pth                 O2616aug   G2237/graph        86.77%   87.58%   88.88%   89.18% 2616/ 2592
+src/kgc_clip_v2_best_aug.pth                 O2616aug   G2294/graph        87.12%   87.12%   89.14%   89.64% 2616/ 2616
+src/kgc_clip_v2_best_aug.pth                 O2616aug   G436old/graph      88.30%   88.30%   90.14%   90.98% 2616/ 2616
+src/kgc_clip_v2_best_aug.pth                 O3052all   G417/graph         17.66%   87.50%   17.99%   18.41% 3052/  616
+src/kgc_clip_v2_best_aug.pth                 O3052all   G2237/graph        86.60%   87.40%   88.83%   89.15% 3052/ 3024
+src/kgc_clip_v2_best_aug.pth                 O3052all   G2294/graph        87.02%   87.02%   89.29%   89.68% 3052/ 3052
+src/kgc_clip_v2_best_aug.pth                 O3052all   G436old/graph      88.34%   88.34%   90.14%   91.15% 3052/ 3052
+src/kgc_clip_v2_best_aug.pth                 O448raw    G417/graph         17.19%   87.50%   17.41%   17.86% 448/   88
+src/kgc_clip_v2_best_aug.pth                 O448raw    G2237/graph        74.78%   74.78%   81.03%   82.59% 448/  448
+src/kgc_clip_v2_best_aug.pth                 O448raw    G2294/graph        74.78%   74.78%   81.47%   82.37% 448/  448
+src/kgc_clip_v2_best_aug.pth                 O448raw    G436old/graph      79.46%   82.41%   83.04%   85.71% 448/  432
+[src/kgc_clip_v2_best_aug.pth] 耗时 215s (strict ok)
+-------------------------------------------------------------------------------------------------------------------------
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q417clean  G417/graph         57.07%   57.07%   80.82%   87.77% 417/  417
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q417clean  G2237/graph        33.09%   33.09%   61.87%   70.98% 417/  417
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q417clean  G2294/graph        33.09%   33.09%   61.63%   70.98% 417/  417
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q417clean  G436old/graph      10.31%   48.86%   16.55%   17.51% 417/   88
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q2502aug   G417/graph         14.99%   14.99%   30.74%   39.01% 2502/ 2502
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q2502aug   G2237/graph         5.64%    5.64%   15.39%   22.50% 2502/ 2502
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q2502aug   G2294/graph         5.60%    5.60%   15.27%   22.38% 2502/ 2502
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q2502aug   G436old/graph       3.24%   15.34%    6.75%    8.83% 2502/  528
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q2919all   G417/graph         21.00%   21.00%   37.89%   45.97% 2919/ 2919
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q2919all   G2237/graph         9.56%    9.56%   22.03%   29.43% 2919/ 2919
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q2919all   G2294/graph         9.52%    9.52%   21.93%   29.33% 2919/ 2919
+src/kgc_clip_v2_CLEAN_ablation_best.pth      Q2919all   G436old/graph       4.25%   20.13%    8.15%   10.07% 2919/  616
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT3045all  G417/graph         21.02%   21.93%   37.93%   45.39% 3045/ 2919
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT3045all  G2237/graph        10.02%   10.45%   21.77%   28.41% 3045/ 2919
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT3045all  G2294/graph        10.02%   10.45%   21.77%   28.31% 3045/ 2919
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT3045all  G436old/graph       3.55%   17.53%    7.82%    9.10% 3045/  616
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT2610aug  G417/graph         15.40%   16.07%   31.34%   38.93% 2610/ 2502
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT2610aug  G2237/graph         6.40%    6.67%   15.52%   21.84% 2610/ 2502
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT2610aug  G2294/graph         6.40%    6.67%   15.52%   21.69% 2610/ 2502
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT2610aug  G436old/graph       2.49%   12.31%    6.48%    7.82% 2610/  528
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT435clean G417/graph         54.71%   57.07%   77.47%   84.14% 435/  417
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT435clean G2237/graph        31.72%   33.09%   59.31%   68.05% 435/  417
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT435clean G2294/graph        31.72%   33.09%   59.31%   68.05% 435/  417
+src/kgc_clip_v2_CLEAN_ablation_best.pth      QT435clean G436old/graph       9.89%   48.86%   15.86%   16.78% 435/   88
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O436clean  G417/graph         10.78%   53.41%   15.60%   17.20% 436/   88
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O436clean  G2237/graph        32.34%   32.64%   60.09%   71.56% 436/  432
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O436clean  G2294/graph        32.34%   32.34%   60.55%   71.33% 436/  436
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O436clean  G436old/graph      54.59%   54.59%   81.88%   87.16% 436/  436
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O2616aug   G417/graph          2.94%   14.58%    6.23%    8.83% 2616/  528
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O2616aug   G2237/graph         6.08%    6.13%   16.90%   23.66% 2616/ 2592
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O2616aug   G2294/graph         6.00%    6.00%   16.70%   23.51% 2616/ 2616
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O2616aug   G436old/graph      15.86%   15.86%   33.26%   41.48% 2616/ 2616
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O3052all   G417/graph          4.06%   20.13%    7.57%   10.03% 3052/  616
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O3052all   G2237/graph         9.83%    9.92%   23.00%   30.50% 3052/ 3024
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O3052all   G2294/graph         9.80%    9.80%   23.00%   30.34% 3052/ 3052
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O3052all   G436old/graph      21.40%   21.40%   40.20%   48.00% 3052/ 3052
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O448raw    G417/graph         10.04%   51.14%   15.18%   16.74% 448/   88
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O448raw    G2237/graph        24.78%   24.78%   52.68%   62.50% 448/  448
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O448raw    G2294/graph        24.55%   24.55%   52.46%   62.50% 448/  448
+src/kgc_clip_v2_CLEAN_ablation_best.pth      O448raw    G436old/graph      47.54%   49.31%   72.32%   78.35% 448/  432
+[src/kgc_clip_v2_CLEAN_ablation_best.pth] 耗时 209s (strict ok)
+-------------------------------------------------------------------------------------------------------------------------
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q417clean  G417/graph         66.19%   66.19%   86.09%   87.53% 417/  417
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q417clean  G2237/graph        40.29%   40.29%   76.74%   82.97% 417/  417
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q417clean  G2294/graph        40.29%   40.29%   75.78%   83.21% 417/  417
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q417clean  G436old/graph      14.63%   69.32%   18.47%   18.47% 417/   88
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q2502aug   G417/graph         67.51%   67.51%   85.45%   87.05% 2502/ 2502
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q2502aug   G2237/graph        41.21%   41.21%   75.34%   82.17% 2502/ 2502
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q2502aug   G2294/graph        41.05%   41.05%   75.14%   82.01% 2502/ 2502
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q2502aug   G436old/graph      14.43%   68.37%   18.35%   18.71% 2502/  528
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q2919all   G417/graph         67.32%   67.32%   85.54%   87.08% 2919/ 2919
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q2919all   G2237/graph        41.08%   41.08%   75.57%   82.29% 2919/ 2919
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q2919all   G2294/graph        40.94%   40.94%   75.23%   82.22% 2919/ 2919
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth Q2919all   G436old/graph      14.46%   68.51%   18.36%   18.67% 2919/  616
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT3045all  G417/graph         59.41%   61.97%   80.99%   83.12% 3045/ 2919
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT3045all  G2237/graph        33.20%   34.64%   68.28%   76.09% 3045/ 2919
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT3045all  G2294/graph        33.14%   34.57%   67.75%   76.16% 3045/ 2919
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT3045all  G436old/graph      13.00%   64.29%   17.11%   17.50% 3045/  616
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT2610aug  G417/graph         58.74%   61.27%   80.73%   82.99% 2610/ 2502
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT2610aug  G2237/graph        32.30%   33.69%   67.28%   75.52% 2610/ 2502
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT2610aug  G2294/graph        32.22%   33.61%   66.93%   75.56% 2610/ 2502
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT2610aug  G436old/graph      12.84%   63.45%   17.01%   17.47% 2610/  528
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT435clean G417/graph         63.45%   66.19%   82.53%   83.91% 435/  417
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT435clean G2237/graph        38.62%   40.29%   73.79%   79.54% 435/  417
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT435clean G2294/graph        38.62%   40.29%   72.64%   79.77% 435/  417
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth QT435clean G436old/graph      14.02%   69.32%   17.70%   17.70% 435/   88
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O436clean  G417/graph         14.45%   71.59%   17.66%   17.66% 436/   88
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O436clean  G2237/graph        45.87%   46.30%   77.98%   84.63% 436/  432
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O436clean  G2294/graph        46.10%   46.10%   78.21%   84.86% 436/  436
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O436clean  G436old/graph      69.04%   69.04%   88.30%   89.91% 436/  436
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O2616aug   G417/graph         14.37%   71.21%   17.58%   17.89% 2616/  528
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O2616aug   G2237/graph        45.18%   45.60%   77.79%   84.67% 2616/ 2592
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O2616aug   G2294/graph        45.41%   45.41%   77.98%   85.09% 2616/ 2616
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O2616aug   G436old/graph      68.23%   68.23%   88.53%   89.95% 2616/ 2616
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O3052all   G417/graph         14.38%   71.27%   17.60%   17.86% 3052/  616
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O3052all   G2237/graph        45.28%   45.70%   77.72%   84.67% 3052/ 3024
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O3052all   G2294/graph        45.51%   45.51%   77.98%   85.06% 3052/ 3052
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O3052all   G436old/graph      68.35%   68.35%   88.50%   89.94% 3052/ 3052
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O448raw    G417/graph         14.29%   72.73%   17.19%   17.19% 448/   88
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O448raw    G2237/graph        39.96%   39.96%   70.76%   78.57% 448/  448
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O448raw    G2294/graph        39.73%   39.73%   70.31%   78.57% 448/  448
+checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth O448raw    G436old/graph      61.83%   64.12%   82.59%   85.94% 448/  432
+[checkpoints/disjoint/kgc_clip_v2_CONTROL_fullsplit_seed42.pth] 耗时 218s (strict ok)
+-------------------------------------------------------------------------------------------------------------------------
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q417clean  G417/graph         14.15%   14.15%   36.21%   48.68% 417/  417
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q417clean  G2237/graph         2.88%    2.88%   12.47%   18.47% 417/  417
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q417clean  G2294/graph         2.88%    2.88%   12.47%   18.47% 417/  417
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q417clean  G436old/graph       2.16%   10.23%    6.95%   10.79% 417/   88
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q2502aug   G417/graph         11.67%   11.67%   34.37%   47.84% 2502/ 2502
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q2502aug   G2237/graph         2.56%    2.56%   10.95%   17.99% 2502/ 2502
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q2502aug   G2294/graph         2.56%    2.56%   10.83%   17.95% 2502/ 2502
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q2502aug   G436old/graph       2.00%    9.47%    6.95%    9.95% 2502/  528
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q2919all   G417/graph         12.02%   12.02%   34.64%   47.93% 2919/ 2919
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q2919all   G2237/graph         2.60%    2.60%   11.17%   18.05% 2919/ 2919
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q2919all   G2294/graph         2.60%    2.60%   11.07%   18.02% 2919/ 2919
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth Q2919all   G436old/graph       2.02%    9.58%    6.95%   10.07% 2919/  616
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT3045all  G417/graph         11.07%   11.55%   33.40%   45.39% 3045/ 2919
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT3045all  G2237/graph         2.10%    2.19%   10.51%   16.95% 3045/ 2919
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT3045all  G2294/graph         2.10%    2.19%   10.51%   16.91% 3045/ 2919
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT3045all  G436old/graph       1.97%    9.74%    7.00%    9.43% 3045/  616
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT2610aug  G417/graph         10.65%   11.11%   33.18%   45.17% 2610/ 2502
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT2610aug  G2237/graph         1.99%    2.08%   10.27%   16.82% 2610/ 2502
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT2610aug  G2294/graph         1.99%    2.08%   10.27%   16.78% 2610/ 2502
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT2610aug  G436old/graph       1.95%    9.66%    7.05%    9.27% 2610/  528
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT435clean G417/graph         13.56%   14.15%   34.71%   46.67% 435/  417
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT435clean G2237/graph         2.76%    2.88%   11.95%   17.70% 435/  417
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT435clean G2294/graph         2.76%    2.88%   11.95%   17.70% 435/  417
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth QT435clean G436old/graph       2.07%   10.23%    6.67%   10.34% 435/   88
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O436clean  G417/graph          2.52%   12.50%    7.11%   10.09% 436/   88
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O436clean  G2237/graph        27.52%   27.78%   55.05%   64.91% 436/  432
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O436clean  G2294/graph        27.75%   27.75%   55.28%   65.37% 436/  436
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O436clean  G436old/graph      47.25%   47.25%   75.69%   82.11% 436/  436
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O2616aug   G417/graph          2.03%   10.04%    7.03%   10.32% 2616/  528
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O2616aug   G2237/graph        26.80%   27.04%   54.47%   65.10% 2616/ 2592
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O2616aug   G2294/graph        26.95%   26.95%   54.51%   65.33% 2616/ 2616
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O2616aug   G436old/graph      46.71%   46.71%   75.15%   80.81% 2616/ 2616
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O3052all   G417/graph          2.10%   10.39%    7.04%   10.29% 3052/  616
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O3052all   G2237/graph        26.90%   27.15%   54.55%   65.10% 3052/ 3024
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O3052all   G2294/graph        27.06%   27.06%   54.62%   65.33% 3052/ 3052
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O3052all   G436old/graph      46.79%   46.79%   75.23%   81.00% 3052/ 3052
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O448raw    G417/graph          2.46%   12.50%    6.92%    9.60% 448/   88
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O448raw    G2237/graph        25.22%   25.22%   50.89%   60.94% 448/  448
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O448raw    G2294/graph        25.22%   25.22%   50.67%   60.49% 448/  448
+checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth O448raw    G436old/graph      43.53%   45.14%   70.09%   77.23% 448/  432
+[checkpoints/disjoint/kgc_clip_v2_disjoint_seed42.pth] 耗时 219s (strict ok)
+-------------------------------------------------------------------------------------------------------------------------
+
+结果已追加到 /root/autodl-tmp/KGC-CLIP_Source/logs/eval_matrix_results.txt
+test417=417  G417=417  G2237=2237  G2294=2294  G436old=436
+====================================================================================================
+eval_matrix run @ 2026-10-20T21:02:05
+galleries: G417=417, G2237=2237, G2294=2294, G436old=436
+checkpoint                                   query      gallery           R@1_all  R@1_res  R@5_all R@10_all       n/nres
+-------------------------------------------------------------------------------------------------------------------------
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q417clean  G417/graph         63.31%   63.31%   83.69%   86.33% 417/  417
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q417clean  G2237/graph        37.89%   37.89%   67.39%   78.18% 417/  417
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q417clean  G2294/graph        37.89%   37.89%   67.39%   78.18% 417/  417
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q417clean  G436old/graph      12.47%   59.09%   17.75%   18.23% 417/   88
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q2502aug   G417/graph         47.12%   47.12%   70.98%   74.74% 2502/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q2502aug   G2237/graph        25.66%   25.66%   53.04%   64.07% 2502/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q2502aug   G2294/graph        25.66%   25.66%   52.96%   64.03% 2502/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q2502aug   G436old/graph       9.43%   44.70%   14.99%   15.67% 2502/  528
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q2919all   G417/graph         49.43%   49.43%   72.80%   76.40% 2919/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q2919all   G2237/graph        27.41%   27.41%   55.09%   66.08% 2919/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q2919all   G2294/graph        27.41%   27.41%   55.02%   66.05% 2919/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth Q2919all   G436old/graph       9.87%   46.75%   15.38%   16.03% 2919/  616
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT3045all  G417/graph         48.44%   50.53%   70.41%   74.19% 3045/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT3045all  G2237/graph        26.01%   27.13%   53.14%   63.09% 3045/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT3045all  G2294/graph        25.98%   27.10%   53.04%   63.02% 3045/ 2919
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT3045all  G436old/graph       9.69%   47.89%   15.34%   15.73% 3045/  616
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT2610aug  G417/graph         46.40%   48.40%   68.77%   72.76% 2610/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT2610aug  G2237/graph        24.29%   25.34%   51.23%   61.11% 2610/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT2610aug  G2294/graph        24.25%   25.30%   51.11%   61.03% 2610/ 2502
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT2610aug  G436old/graph       9.31%   46.02%   15.06%   15.44% 2610/  528
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT435clean G417/graph         60.69%   63.31%   80.23%   82.76% 435/  417
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT435clean G2237/graph        36.32%   37.89%   64.60%   74.94% 435/  417
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT435clean G2294/graph        36.32%   37.89%   64.60%   74.94% 435/  417
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth QT435clean G436old/graph      11.95%   59.09%   17.01%   17.47% 435/   88
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O436clean  G417/graph         13.30%   65.91%   17.43%   17.66% 436/   88
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O436clean  G2237/graph        35.32%   35.65%   69.04%   78.21% 436/  432
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O436clean  G2294/graph        35.32%   35.32%   68.81%   78.21% 436/  436
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O436clean  G436old/graph      59.40%   59.40%   83.49%   87.84% 436/  436
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O2616aug   G417/graph          8.83%   43.75%   14.53%   15.48% 2616/  528
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O2616aug   G2237/graph        23.85%   24.07%   51.61%   62.16% 2616/ 2592
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O2616aug   G2294/graph        23.85%   23.85%   51.49%   62.08% 2616/ 2616
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O2616aug   G436old/graph      44.19%   44.19%   70.76%   75.84% 2616/ 2616
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O3052all   G417/graph          9.47%   46.92%   14.94%   15.79% 3052/  616
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O3052all   G2237/graph        25.49%   25.73%   54.10%   64.45% 3052/ 3024
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O3052all   G2294/graph        25.49%   25.49%   53.96%   64.38% 3052/ 3052
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O3052all   G436old/graph      46.36%   46.36%   72.58%   77.56% 3052/ 3052
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O448raw    G417/graph         13.17%   67.05%   16.74%   17.19% 448/   88
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O448raw    G2237/graph        38.17%   38.17%   71.43%   80.80% 448/  448
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O448raw    G2294/graph        38.17%   38.17%   70.98%   80.80% 448/  448
+checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth O448raw    G436old/graph      59.60%   61.81%   83.93%   86.83% 448/  432
+[checkpoints/local_extra/kgc_clip_pretrained_swin_t_best.pth] 耗时 214s (strict ok)
+-------------------------------------------------------------------------------------------------------------------------
+
+结果已追加到 /root/autodl-tmp/KGC-CLIP_Source/logs/eval_matrix_results.txt
+test417=417  G417=417  G2237=2237  G2294=2294  G436old=436
+====================================================================================================
+eval_matrix run @ 2026-10-20T21:05:42
+galleries: G417=417, G2237=2237, G2294=2294, G436old=436
+checkpoint                                   query      gallery           R@1_all  R@1_res  R@5_all R@10_all       n/nres
+-------------------------------------------------------------------------------------------------------------------------
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q417clean  G417/graph         45.32%   45.32%   72.90%   82.97% 417/  417
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q417clean  G2237/graph        26.38%   26.38%   49.40%   60.19% 417/  417
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q417clean  G2294/graph        25.90%   25.90%   49.16%   60.19% 417/  417
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q417clean  G436old/graph       9.59%   45.45%   16.31%   18.23% 417/   88
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q2502aug   G417/graph         13.31%   13.31%   26.90%   34.09% 2502/ 2502
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q2502aug   G2237/graph         5.72%    5.72%   14.07%   19.18% 2502/ 2502
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q2502aug   G2294/graph         5.72%    5.72%   14.07%   18.98% 2502/ 2502
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q2502aug   G436old/graph       2.80%   13.26%    5.72%    7.63% 2502/  528
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q2919all   G417/graph         17.92%   17.92%   33.47%   41.08% 2919/ 2919
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q2919all   G2237/graph         8.67%    8.67%   19.12%   25.04% 2919/ 2919
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q2919all   G2294/graph         8.60%    8.60%   19.08%   24.87% 2919/ 2919
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  Q2919all   G436old/graph       3.77%   17.86%    7.23%    9.15% 2919/  616
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT3045all  G417/graph         17.67%   18.43%   33.53%   41.08% 3045/ 2919
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT3045all  G2237/graph         9.39%    9.80%   19.34%   25.32% 3045/ 2919
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT3045all  G2294/graph         9.29%    9.70%   19.08%   24.99% 3045/ 2919
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT3045all  G436old/graph       3.74%   18.51%    7.42%    8.97% 3045/  616
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT2610aug  G417/graph         13.33%   13.91%   27.47%   34.67% 2610/ 2502
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT2610aug  G2237/graph         6.74%    7.03%   14.67%   19.92% 2610/ 2502
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT2610aug  G2294/graph         6.70%    6.99%   14.41%   19.54% 2610/ 2502
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT2610aug  G436old/graph       2.84%   14.02%    6.05%    7.55% 2610/  528
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT435clean G417/graph         43.68%   45.56%   69.89%   79.54% 435/  417
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT435clean G2237/graph        25.29%   26.38%   47.36%   57.70% 435/  417
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT435clean G2294/graph        24.83%   25.90%   47.13%   57.70% 435/  417
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  QT435clean G436old/graph       9.20%   45.45%   15.63%   17.47% 435/   88
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O436clean  G417/graph          8.49%   42.05%   14.91%   16.97% 436/   88
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O436clean  G2237/graph        19.27%   19.44%   40.37%   53.44% 436/  432
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O436clean  G2294/graph        19.27%   19.27%   39.91%   53.21% 436/  436
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O436clean  G436old/graph      36.93%   36.93%   67.43%   76.38% 436/  436
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O2616aug   G417/graph          2.60%   12.88%    5.58%    6.96% 2616/  528
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O2616aug   G2237/graph         4.63%    4.67%   11.77%   16.09% 2616/ 2592
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O2616aug   G2294/graph         4.63%    4.63%   11.70%   15.94% 2616/ 2616
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O2616aug   G436old/graph      11.16%   11.16%   23.81%   31.73% 2616/ 2616
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O3052all   G417/graph          3.44%   17.05%    6.91%    8.39% 3052/  616
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O3052all   G2237/graph         6.72%    6.78%   15.86%   21.43% 3052/ 3024
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O3052all   G2294/graph         6.72%    6.72%   15.73%   21.26% 3052/ 3052
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O3052all   G436old/graph      14.84%   14.84%   30.05%   38.11% 3052/ 3052
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O448raw    G417/graph          8.48%   43.18%   14.73%   16.07% 448/   88
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O448raw    G2237/graph        21.65%   21.65%   46.21%   57.37% 448/  448
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O448raw    G2294/graph        21.43%   21.43%   45.31%   56.70% 448/  448
+checkpoints/local_extra/kgc_clip_v2_gcn.pth  O448raw    G436old/graph      37.95%   39.35%   70.09%   77.68% 448/  432
+[checkpoints/local_extra/kgc_clip_v2_gcn.pth] 耗时 203s (strict ok)
+-------------------------------------------------------------------------------------------------------------------------
+
+结果已追加到 /root/autodl-tmp/KGC-CLIP_Source/logs/eval_matrix_results.txt

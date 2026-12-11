@@ -1,0 +1,19 @@
+% evo-bench fixture：v2（R1 修改版，根目录 04_experiments.tex）关键数字行裁剪
+% 时代标记：Table 1 主结果是全部日志查无的旗舰无源数字；gallery 规模见考题卡
+
+% [源文件行 8]
+To build a reliable testbed for KGC-CLIP, we applied a task-specific graph pruning pipeline. We filtered the raw graph to keep only chemical entities with standardized 2D structural diagrams, rendered using RDKit from verified SMILES strings, and removed generic functional nodes with degree over 500 because they provide little discriminative value for cross-modal alignment. This reduced the raw 31,264-node macro-graph to a sub-graph of about 6,600 nodes and 71,000 edges. Of the 2,380 core hazardous chemical entities in the raw MMKG, 2,237 had standardized 2D diagrams and were retained as the retrieval gallery.
+% [源文件行 10]
+We split these 2,237 entities into training (80\%) and testing (20\%) sets. KGC-CLIP reaches competitive performance using approximately 1,800 training samples, with the pruned graph topology acting as a data-efficient regularizer. To improve robustness to visual degradation, we applied a 1:6 augmentation strategy (one pristine image plus six degraded variants per molecule; see Appendix B), simulating industrial noise such as Gaussian blur, chemical stains, and occlusions.
+% [源文件行 41]
+    \textbf{KGC-CLIP (Ours)} & \textbf{80.44 ± 0.95\%} & \textbf{100.00 ± 0.00\%} & \textbf{$\sim$10.00 ± 1.2 ms} \\
+% [源文件行 58]
+    \textbf{KGC-CLIP (Ours)} & \textbf{80.44\%} & \textbf{80.44\%} \\
+% [源文件行 65]
+On the industrial variant benchmark (Table \ref{tab:industrial_benchmark}), KGC-CLIP reaches 80.44\% exact-match accuracy, compared with 59.18\% for MolScribe and 76.58\% for DECIMER. Because every KGC-CLIP output is selected from the pre-validated gallery, 100.00\% of its outputs are chemically valid; this is a property of the closed-set design rather than evidence of superior structure recognition.
+% [源文件行 69]
+As an additional closed-set baseline, a supervised N-way identity classifier is not directly applicable to the molecule-disjoint zero-shot evaluation, because the test identities are unseen classes and therefore cannot be emitted by the classifier. Under that protocol, the classifier obtains 0\% by construction. As a seen-class reference, we train a frozen-backbone linear classifier on the augmented training images of the training identities and evaluate on their clean images; it reaches 21.57\% top-1, well below KGC-CLIP's 80.44\% retrieval. This indicates that exact identity classification remains difficult even for seen classes under this data regime.
+% [源文件行 86]
+    0 (Pristine)  & 83.22 ± 1.05\% & 90.11 ± 0.85\% & 88.30 ± 0.90\% \\
+% [源文件行 103]
+Progressive Gaussian noise testing isolates the texture--topology gap (Table \ref{tab:gaussian_noise}). On pristine images ($K=0$), DECIMER has a marginal accuracy advantage (90.11\% vs.\ 88.30\%). As blur increases, the autoregressive models show sharper accuracy drops: at extreme blur ($K=17$), MolScribe falls to 45.98\% and DECIMER to 69.43\%, while KGC-CLIP decreases to 83.49\%. This indicates that the retrieval formulation is comparatively less sensitive to the tested pixel-level corruption.

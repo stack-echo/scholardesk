@@ -96,8 +96,15 @@ func (l *Ledger) AddUsage(ctx context.Context, taskID string, tokens int64) erro
 }
 
 // GetUsage 读任务累计实际用量（结算时）。
+// 无用量记录 = 零用量（纯确定性任务不调 LLM、不上报 usage）——
+// 必须返回 (0, nil) 而非 redis.Nil，否则 handleLifecycle 跳过结算，
+// 预留额度永不退回（evo-bench 调试实证：scan 任务 20k×N 全部泄漏）。
 func (l *Ledger) GetUsage(ctx context.Context, taskID string) (int64, error) {
-	return l.rdb.Get(ctx, usedPrefix+taskID).Int64()
+	used, err := l.rdb.Get(ctx, usedPrefix+taskID).Int64()
+	if errors.Is(err, redis.Nil) {
+		return 0, nil
+	}
+	return used, err
 }
 
 // ClearUsage 结算后清用量 key。

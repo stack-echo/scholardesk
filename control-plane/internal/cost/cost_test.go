@@ -118,3 +118,34 @@ func TestPriceMicro(t *testing.T) {
 		t.Fatalf("unknown model must price 0, got %d", got)
 	}
 }
+
+// 回归（evo-bench 调试实证）：零用量任务（纯确定性场景如 trace scan）
+// 预留必须全额退回——GetUsage 对缺失 key 返回 (0, nil)，结算不跳过。
+func TestGetUsageMissingKeyIsZero(t *testing.T) {
+	l := newTestLedger(t, 1000)
+	ctx := context.Background()
+
+	used, err := l.GetUsage(ctx, "t-no-llm")
+	if err != nil || used != 0 {
+		t.Fatalf("missing usage key must be (0, nil), got (%d, %v)", used, err)
+	}
+	// 端到端：预留 200 → 零用量结算 → 全额退回
+	if err := l.Reserve(ctx, "t-no-llm", 200); err != nil {
+		t.Fatalf("reserve: %v", err)
+	}
+	used, err = l.GetUsage(ctx, "t-no-llm")
+	if err != nil {
+		t.Fatalf("get usage: %v", err)
+	}
+	refund, err := l.Settle(ctx, "t-no-llm", used)
+	if err != nil {
+		t.Fatalf("settle: %v", err)
+	}
+	if refund != 200 {
+		t.Fatalf("want full refund 200, got %d", refund)
+	}
+	remaining, _ := l.Remaining(ctx)
+	if remaining != 1000 {
+		t.Fatalf("want remaining 1000 after full refund, got %d", remaining)
+	}
+}

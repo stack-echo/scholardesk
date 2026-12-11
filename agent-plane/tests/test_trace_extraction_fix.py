@@ -144,3 +144,33 @@ def test_extract_datetime_fragments_removed():
     assert 20.0 not in values and 2.0 not in values
     assert 1.39 not in values  # "1.39MB/s" 下载速度被标识符后缀规则剔除（噪声）
     assert 5.0 in values
+
+
+def test_extract_shared_percent_unicode_pm_propagation():
+    """Unicode ± 同样触发共享百分号传播（evo-bench 实证：KGC-CLIP 原始 tex 用
+    "88.30 ± 0.90\\%"，ctex/xelatex 文档无 $\\pm$——漏判会让 88.30 留在 88.3
+    尺度，与日志侧 0.883 永不匹配）。"""
+    entries = extract_from_text(
+        "0 (Pristine)  & 83.22 ± 1.05\\% & 90.11 ± 0.85\\% & 88.30 ± 0.90\\% \\\\",
+        "d.tex",
+        "r",
+    )
+    by_text = {e.value_text: e for e in entries}
+    assert by_text["88.30%"].value_real == pytest.approx(0.883)
+    assert by_text["83.22%"].value_real == pytest.approx(0.8322)
+    assert by_text["0.90\\%"].value_real == pytest.approx(0.009)
+
+
+def test_extract_cas_numbers_protected():
+    """CAS 登记号整段剔除（evo-bench L2 实证）：split/清单文件里的 CAS 号是标识符，
+    片段（"459-72-3" 的 459、"2453-00-1" 的 2453）会被误当计数/指标配出处。"""
+    entries = extract_from_text(
+        '"8002-09-3",\n"459-72-3",\n"2453-00-1",\ncount = 1840', "s.json", "r"
+    )
+    values = {e.value_real for e in entries}
+    assert 459.0 not in values and 72.0 not in values
+    assert 2453.0 not in values and 8002.0 not in values
+    assert 1840.0 in values  # 同行普通数字不受影响
+    # 非 CAS 形态的连字符数字链本就被标识符规则整体剔除（既有设计），CAS 保护不回归它
+    entries = extract_from_text("range 1234-56-78 ok", "b.log", "r")
+    assert entries == []

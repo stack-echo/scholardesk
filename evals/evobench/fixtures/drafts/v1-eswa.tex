@@ -1,0 +1,21 @@
+% evo-bench fixture：v1（ESWA 原版，_revision_backup/04_experiments.tex）关键数字行裁剪
+% 时代标记：主打数字后经查证协议与实际不符；另有一旗舰无源数字已出现（取值见考题卡）
+
+% [源文件行 39]
+    \textbf{KGC-CLIP (Ours)} & \textbf{80.44 ± 0.95\%} & \textbf{100.00 ± 0.00\%} & \textbf{$\sim$10.00 ± 1.2 ms} \\
+% [源文件行 46]
+KGC-CLIP outperforms the generative baselines on the large-scale industrial variant benchmark (Table \ref{tab:industrial_benchmark}). Under severe industrial noise, the exact match accuracy of MolScribe falls to 59.18\%, and DECIMER reaches 76.58\%. In contrast, our retrieval paradigm sustains an accuracy of 80.44\%. By bounding predictions to a closed-set knowledge gallery, the framework guarantees 100.00\% chemical validity, structurally precluding the syntactic hallucinations that compromise generative models.
+% [源文件行 59]
+    0 (Pristine)  & 83.22 ± 1.05\% & 90.11 ± 0.85\% & 88.30 ± 0.90\% \\
+% [源文件行 60]
+    5 (Moderate)  & 81.15 ± 1.20\% & 86.21 ± 1.10\% & 88.53 ± 0.85\% \\
+% [源文件行 61]
+    11 (Severe)   & 62.53 ± 1.45\% & 82.07 ± 1.30\% & 87.84 ± 1.05\% \\
+% [源文件行 76]
+Progressive Gaussian noise testing explicitly isolates the texture-topology gap (Table \ref{tab:gaussian_noise}). On pristine, noise-free images ($K=0$), DECIMER demonstrates a marginal accuracy advantage (90.11\% vs. our 88.30\%), confirming its efficacy for standard literature digitization. However, industrial safety necessitates worst-case reliability. As noise intensity escalates, the autoregressive models exhibit sharp performance drops. At extreme blur ($K=17$), MolScribe collapses to 45.98\%, and DECIMER drops by over 20 percentage points to 69.43\%. Conversely, KGC-CLIP exhibits graceful degradation, maintaining a stable accuracy plateau and only decreasing to 83.49\% under extreme conditions. This confirms that the knowledge-anchored continuous retrieval mechanism effectively resists high-frequency pixel corruption.
+% [源文件行 120]
+    \textit{w/o text}       & 50.11 ± 1.85 & 86.80 ± 1.45 & 36.43 ± 2.20 & 60.92 ± 1.75 \\
+% [源文件行 121]
+    \textit{w/o classification} & 60.40 ± 1.65 & 89.04 ± 1.30 & 51.01 ± 1.90 & 41.52 ± 2.45 \\
+% [源文件行 125]
+    \textbf{KGC-CLIP (Full, FastRP)} & \textbf{61.83 ± 1.15} & \textbf{88.62 ± 1.05} & \textbf{51.13 ± 1.40} & \textbf{61.25 ± 1.25} \\

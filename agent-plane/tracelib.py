@@ -58,6 +58,12 @@ _DATETIME_RE = re.compile(
     r"\d{4}-\d{2}-\d{2}(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?|\d{1,2}:\d{2}(?::\d{2})?"
 )
 
+# CAS 登记号 span：2–7 位-2 位-1 位（"459-72-3"、"2453-00-1"）——化学品数据文件
+# （split/清单）里成片的标识符，拆出来的片段会被当成计数/指标误配出处
+# （evo-bench L2 实证：回复信 459 被判到 CAS 片段、1840 被判到 2453×0.75 伪派生）。
+# 置于 datetime 之后保护；CAS 形态与日期不重叠（日期首位段恒 4 位且后两段 2 位）。
+_CAS_RE = re.compile(r"(?<![\d.-])\d{2,7}-\d{2}-\d(?![\d.-])")
+
 
 @dataclass
 class NumEntry:
@@ -122,6 +128,7 @@ def extract_from_text(text: str, file_path: str, run_id: str) -> list[NumEntry]:
         # "20:35:42" 的秒、seed 2026 被判到 "2026-10-21" 的年）——
         # 时间戳数字永远不是语义出处，按 span 剔除（同行其他数字保留）。
         protected = [m.span() for m in _DATETIME_RE.finditer(proc)]
+        protected += [m.span() for m in _CAS_RE.finditer(proc)]
         # 先收集跨度与百分号标记，再做 ± 传播，最后落 NumEntry
         found: list[dict] = []
         for m in _NUM_RE.finditer(proc):
@@ -150,8 +157,16 @@ def extract_from_text(text: str, file_path: str, run_id: str) -> list[NumEntry]:
             if cur["percent"] or not nxt["percent"]:
                 continue
             gap = proc[cur["end"] : nxt["start"]]
-            cleaned = gap.replace("\\pm", "").replace("$", "").replace("\\", "")
-            if "pm" in gap and not re.search(r"[A-Za-z&]", cleaned):
+            cleaned = (
+                gap.replace("\\pm", "")
+                .replace("±", "")
+                .replace("$", "")
+                .replace("\\", "")
+            )
+            # 连接符两种写法：LaTeX $\pm$ 与 Unicode ±（ctex/xelatex 文档常见——
+            # evo-bench 实证：KGC-CLIP 原始 tex 用 "88.30 ± 0.90\%"，漏判导致
+            # 百分数留在 88.3 尺度、与日志侧 0.883 永不匹配）
+            if ("pm" in gap or "±" in gap) and not re.search(r"[A-Za-z&]", cleaned):
                 cur["value"] /= 100
                 cur["raw"] += "%"
                 cur["percent"] = True

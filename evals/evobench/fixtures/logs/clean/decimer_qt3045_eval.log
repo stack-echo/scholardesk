@@ -1,0 +1,31 @@
+DECIMER QT3045 复跑复算（2026-10-21 23:5x，kgc-clip-westb）
+================================================================
+输入: data/molscribe/decimer_preds_qt3045_shard{0..7}.csv（8 分片，381*5+380*3=3045 行）
+合并: eval_decimer_qt.py -> data/molscribe/decimer_preds_qt3045.csv（3045 行，按 image_name 去重）
+GT:   data/processed/test_baseline.csv（新分割 438 身份，cas->gt_smiles），按 cas inner join -> 3045 行 / 435 身份
+
+eval_decimer_qt.py 输出:
+  accuracy = 76.45%  validity = 96.32%  n = 3045
+  per-identity mean accuracy = 76.45% (435 identities)
+  per-query flags -> decimer_qt3045_perquery.csv（本目录）
+
+query-level bootstrap（10,000 resamples, seed 0，本地 numpy）:
+  accuracy 95% CI = [74.94, 77.96]
+
+closed_set_baseline.py（gallery = multimodal_embeddings_v3.pt 2,294 实体，其中 2,157 有可解析 SMILES）:
+  === decimer_preds_qt3045.csv ===
+  evaluable (true in gallery with SMILES): 2919
+  valid predicted: 2811 (96.30%)
+  canonical exact match: 2225 (76.22%)
+  closed-set (Tanimoto -> gallery): 2409/2811 (85.70% of mapped; 82.53% of evaluable)
+
+  === molscribe_preds_industrial_2500.csv（QT 3,045 行，文件名沿用旧称）===
+  evaluable: 2919
+  valid predicted: 2764 (94.69%)
+  canonical exact match: 1728 (59.20%)
+  closed-set: 2072/2764 (74.96% of mapped; 70.98% of evaluable)
+
+正文口径（与 MolScribe 70.6->71.0 同一指标 = % of evaluable）:
+  DECIMER: exact 76.45% [74.94,77.96], validity 96.32%, mapped 82.5%
+  MolScribe: exact 59.18%, mapped 71.0%
+旧值（3,052 旧图集）: DECIMER 76.31% [74.80,77.79] / 95.84% / mapped 80.9%
