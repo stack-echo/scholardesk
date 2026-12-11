@@ -160,3 +160,55 @@ def test_gone_file_noted(env, tmp_path):
         assert result["action"] == "noted" and result["reason"] == "file gone"
 
     asyncio.run(main())
+
+
+def test_bib_dropped_triggers_cite_verify(env, tmp_path, monkeypatch):
+    """ADR-007 停车场落地：.bib 变更 → 增量引用核验（核心段打桩，测调度）。"""
+    hub, _ = env
+    bib = tmp_path / "watch" / "refs.bib"
+    bib.parent.mkdir()
+    bib.write_text("@article{x, title={T}, author={A, B}, year={2020}}")
+
+    async def fake_core(path, hub_, sink):
+        return {
+            "total": 3,
+            "verified": 2,
+            "mismatch": 1,
+            "fabricated": 0,
+            "unparseable": 0,
+            "report": "/tmp/r.md",
+            "verdicts": [],
+        }
+
+    monkeypatch.setattr(worker, "_cite_verify_core", fake_core)
+
+    async def main():
+        sink = EventSink("t-f8", "tr")
+        result = json.loads(await run_sync_file_changed(make_task(str(bib)), hub, sink))
+        assert result["action"] == "cite_verified"
+        assert result["verified"] == 2 and result["mismatch"] == 1
+        kinds = [e.WhichOneof("payload") for e in sink.events]
+        assert "progress" in kinds
+
+    asyncio.run(main())
+
+
+def test_tex_without_refs_skipped_quietly(env, tmp_path, monkeypatch):
+    """无论文引用的普通 tex：安静跳过不算失败（watchdog 看到的是全部文件）。"""
+    hub, _ = env
+    tex = tmp_path / "watch" / "notes.tex"
+    tex.parent.mkdir()
+    tex.write_text("\\section{Random notes} no bibliography here")
+
+    async def fake_core(path, hub_, sink):
+        raise RuntimeError("cite/verify: notes.tex 无参考文献可解析")
+
+    monkeypatch.setattr(worker, "_cite_verify_core", fake_core)
+
+    async def main():
+        sink = EventSink("t-f8", "tr")
+        result = json.loads(await run_sync_file_changed(make_task(str(tex)), hub, sink))
+        assert result["action"] == "skipped"
+        assert "无参考文献" in result["reason"]
+
+    asyncio.run(main())

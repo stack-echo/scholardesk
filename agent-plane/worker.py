@@ -617,6 +617,29 @@ async def run_sync_file_changed(
         return out("noted", reason="file gone")
 
     suffix = path.suffix.lower()
+    if suffix in (".tex", ".bib"):
+        # ADR-007 停车场落地：参考文献变更触发增量核验。响应缓存让重复保存
+        # 近零成本（只有变化条目发新请求）；无论文引用的普通 tex 安静跳过，
+        # 不算失败——watchdog 看到的是全部文件，不是只有论文。
+        sink.progress(f"检测到参考文献变更：{path.name}，增量核验", 10)
+        try:
+            result = await _cite_verify_core(path, hub, sink)
+        except RuntimeError as e:
+            sink.progress(f"跳过：{e}", 90)
+            return out("skipped", reason=str(e))
+        sink.progress(
+            f"核验完成：{result['verified']} 实存 / {result['mismatch']} 错配"
+            f" / {result['fabricated']} 疑似编造",
+            95,
+        )
+        return out(
+            "cite_verified",
+            total=result["total"],
+            verified=result["verified"],
+            mismatch=result["mismatch"],
+            fabricated=result["fabricated"],
+            report=result["report"],
+        )
     if suffix == ".pdf":
         sink.progress(f"检测到 PDF 变更：{path.name}，自动解析", 10)
         record = await _parse_pdf_to_md(str(path), data_level, hub, sink)
@@ -969,23 +992,15 @@ async def _cite_fetch(hub: IntegrationHub, sink: EventSink):
     return fetch
 
 
-async def run_cite_verify(
-    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
-) -> str:
-    """解析参考文献 → CrossRef/arXiv 逐条核验 → 报告落盘。零 LLM。
+async def _cite_verify_core(path: Path, hub: IntegrationHub, sink: EventSink) -> dict:
+    """cite/verify 的核心段：解析参考文献 → 权威库核验 → 报告落盘 → 计数。
 
-    args: path（.bib 文件，或含 thebibliography 的 .tex）。L1 纪律：草稿文件
-    本身不出本地，出域的只有参考文献元数据（L0）——接入层强制。
+    与 run_cite_verify（任务入口）和 run_sync_file_changed（watchdog 增量核验，
+    ADR-007 停车场落地）共用。L1 纪律：文件本身不出本地，出域的只有参考文献
+    元数据（L0）——接入层强制。无参考文献可解析时抛 RuntimeError，调用方决定
+    是任务失败（显式核验）还是安静跳过（watchdog 对无论文引用的普通文件）。
     """
     import citeverify
-
-    raw = task.args["path"]
-    path = Path(raw)
-    if not path.is_absolute():
-        path = Path(__file__).parent.parent / raw
-    path = path.resolve()
-    if not path.exists():
-        raise RuntimeError(f"cite/verify: 文件不存在 {path}")
 
     sink.progress(f"解析参考文献: {path.name}", 10)
     if path.suffix == ".bib":
@@ -1015,25 +1030,40 @@ async def run_cite_verify(
     counts = {"verified": 0, "mismatch": 0, "fabricated": 0, "unparseable": 0}
     for v in verdicts:
         counts[v.status] += 1
-    return json.dumps(
-        {
-            "total": len(verdicts),
-            **counts,
-            "report": str(report_path),
-            "verdicts": [
-                {
-                    "key": v.entry.key,
-                    "title": v.entry.title[:80],
-                    "status": v.status,
-                    "evidence_id": v.evidence_id,
-                    "title_sim": v.title_sim,
-                    "notes": v.notes,
-                }
-                for v in verdicts
-            ],
-        },
-        ensure_ascii=False,
-    )
+    return {
+        "total": len(verdicts),
+        **counts,
+        "report": str(report_path),
+        "verdicts": [
+            {
+                "key": v.entry.key,
+                "title": v.entry.title[:80],
+                "status": v.status,
+                "evidence_id": v.evidence_id,
+                "title_sim": v.title_sim,
+                "notes": v.notes,
+            }
+            for v in verdicts
+        ],
+    }
+
+
+async def run_cite_verify(
+    task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
+) -> str:
+    """解析参考文献 → CrossRef/arXiv 逐条核验 → 报告落盘。零 LLM。
+
+    args: path（.bib 文件，或含 thebibliography 的 .tex）。L1 纪律：草稿文件
+    本身不出本地，出域的只有参考文献元数据（L0）——接入层强制。
+    """
+    raw = task.args["path"]
+    path = Path(raw)
+    if not path.is_absolute():
+        path = Path(__file__).parent.parent / raw
+    path = path.resolve()
+    if not path.exists():
+        raise RuntimeError(f"cite/verify: 文件不存在 {path}")
+    return json.dumps(await _cite_verify_core(path, hub, sink), ensure_ascii=False)
 
 
 async def run_cite_match(
