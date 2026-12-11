@@ -60,7 +60,12 @@ RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py        # 全程约 4 分钟
 RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py --no-watchdog   # 跳过 live 解析
 RW_TOKEN=$TOKEN python3 scripts/trace_query.py 86.57        # 溯源索引 CLI 检索
 RW_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
+RW_TOKEN=$TOKEN python3 scripts/load_test.py                    # 负载测试（gateway + agent 两阶段）
 ```
+
+负载基线（单机，600 次/端点 × 并发 20）：任务提交 3,312 QPS（P95 33.9ms）、
+只读端点最高 8,734 QPS（P95 4.0ms）；agent 侧 60 个真实 LLM 任务 37.2 任务/分钟。
+报告与过程发现见 [evals/reports/load-test-2026-12-11.md](evals/reports/load-test-2026-12-11.md)。
 
 溯源报告长这样（真实产出的开头）：
 
