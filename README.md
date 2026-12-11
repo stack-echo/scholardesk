@@ -1,5 +1,10 @@
 # ScholarDesk · 科研工作台
 
+[![ci](https://github.com/stack-echo/scholardesk/actions/workflows/ci.yml/badge.svg)](https://github.com/stack-echo/scholardesk/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Go 1.24](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)
+![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+
 > 治理与评测优先、可私有化部署的科研工作流 Agent 工作台。
 > Go 控制面管治理（权限门 / 审计 / 成本治理 / 数字溯源索引），Python 智能体面管干活。
 > 用户零号是作者本人——每个功能都从真实的科研工作痛点出发，有 dogfooding 记录。
@@ -98,11 +103,11 @@ RW_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
 | F3 文献 QA | ✅ | BM25 检索 → LLM 作答 → 出处确定性核验，无证据拒答 |
 | F4 数字溯源 | ✅ 旗舰 | 日志扫描 → 阶梯归属（紧容差→放宽→派生族）→ 报告；judge 缓存 |
 | F5 画图 | ✅ | PaperBanana 文生图（架构图），L0 脱敏纪律 |
+| F6 引用核验 | ✅ | 存在性核验（CrossRef/arXiv/OpenAlex 三源，零 LLM）+ claim-引用匹配（judge 判支撑度，证据原句可核验）+ 扩库（cite/expand：bib → arXiv 源解析 → 下载解析入库，幂等批处理） |
+| F7 写作 | 已砍 | ADR-005：槽位由 F10 记忆治理取代 |
 | F8 自动同步 | ✅ | watchdog → 解析 → 索引闭环，丢文件即触发 |
 | F10 记忆治理 | ✅ | 重复/过期/漂移确定性检测 → diff 提案 → HITL 批准执行（信息保留率 100% 的 bench） |
 | 只读面板 | ✅ | 审计 / 成本 / 溯源三个只读端点，面板自己抓出过 3 个生产 bug |
-| F6 引用核验 | ✅ | 存在性核验（CrossRef/arXiv/OpenAlex 三源，零 LLM）+ claim-引用匹配（judge 判支撑度，证据原句可核验）+ 扩库（cite/expand：bib → arXiv 源解析 → 下载解析入库，幂等批处理） |
-| F7 写作 | 已砍 | ADR-005：槽位由 F10 记忆治理取代 |
 
 ## 仓库结构
 
@@ -118,6 +123,7 @@ RW_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
 ## 文档导航
 
 - 设计权威：`docs/design/`（技术设计管字段级实现约定）
-- 决策记录：`docs/adr/`（ADR-001~006，已定案不重开）
+- 决策记录：`docs/adr/`（ADR-001~008，已定案不重开）
 - 开发日志：`docs/devlog/`（每个 dogfooding 发现都有记录）
 - 交接单：`docs/HANDOFF.md`（新会话读这一个文件即可接管）
+- 版本沿革：`CHANGELOG.md`（各版本验收依据见 `evals/` 与 `docs/devlog/`）
