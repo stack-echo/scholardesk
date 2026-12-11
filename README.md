@@ -1,29 +1,82 @@
+<div align="center">
+
 # ScholarDesk · 科研工作台
+
+**治理与评测优先、可私有化部署的科研工作流 Agent 平台**
 
 [![ci](https://github.com/stack-echo/scholardesk/actions/workflows/ci.yml/badge.svg)](https://github.com/stack-echo/scholardesk/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Go 1.24](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 
-> 治理与评测优先、可私有化部署的科研工作流 Agent 工作台。
-> Go 控制面管治理（权限门 / 审计 / 成本治理 / 数字溯源索引），Python 智能体面管干活。
-> 用户零号是作者本人——每个功能都从真实的科研工作痛点出发，有 dogfooding 记录。
+[快速开始](#快速开始) · [E2E 演示](#e2e-演示一条命令八个阶段) · [判据报告](evals/reports/) · [数字口径表](docs/数字口径表.md) · [ADR](docs/adr/)
 
-**一句话**：散装脚本 + 通用 Agent 产品各自缺的那一半，这里补齐——脚本没有治理，
-通用产品没有科研纵深，ScholarDesk 把「权限门、全链路审计、成本治理、数字溯源、
-记忆治理」做成平台默认值，并用预注册判据证明它确实更好用。
+</div>
 
-## 可验证的判据结果（预注册后实测）
+散装脚本和通用 Agent 产品各自缺的那一半，这里补齐——脚本没有治理，
+通用产品没有科研纵深。ScholarDesk 把**权限门、全链路审计、成本治理、
+数字溯源、记忆治理**做成平台默认值，并用**预注册判据**证明它确实更好用。
+用户零号是作者本人：每个功能都来自真实科研工作痛点，有完整 dogfooding 记录。
+
+## 为什么是平台形态
+
+| | 散装脚本 / skill | 通用 Agent 产品 | **ScholarDesk** |
+|---|:-:|:-:|:-:|
+| 权限门 + 数据分级（L0/L1/L2 强制校验） | ✗ | ✗ | ✅ 调用前拦截，拒绝即记审计 |
+| 成本治理（预算原子扣减 + 结算回收） | ✗ | 黑盒 | ✅ Lua 原子扣减，台账可对账 |
+| 全链路审计（append-only，可统计可回放） | ✗ | ✗ | ✅ SQLite WAL |
+| 科研纵深（数字溯源 / 引用核验 / 出处命中） | ✗ | ✗ | ✅ 旗舰功能 |
+| 评测一等公民（判据预注册、脚本冻结） | ✗ | ✗ | ✅ 改脚本要开 ADR |
+| 常驻性（watchdog 主动监测） | ✗ 叫到才在 | 部分 | ✅ 文件变更自动闭环 |
+
+## 判据结果（预注册后实测，非体感）
 
 | 判据 | 内容 | 实测 |
 |---|---|---|
-| ① watchdog 常驻性 | 注入 46 次真实文件变更（含保存风暴） | 检出 46/46，P95 延迟 0.1s |
-| ② 统一接入层门禁 | 20 条越权注入（无 token / 错角色 / 超预算 / 数据级越限） | 应拦全拦，误拦为 0 |
-| ③ 数字溯源 | trace-bench（全部来自作者真实论文的审稿事故） | core 7/7 + judge 3/3 ｜ 真实草稿两轮抽检 97.4%（剔除噪声） |
-| ④ 平台 vs 散装脚本 | 同一任务集对照实验 | token 降 94.2%（7825 vs 134246） |
+| ① watchdog 常驻性 | 注入 46 次真实文件变更（含保存风暴） | **46/46 检出，P95 延迟 0.1s** |
+| ② 统一接入层门禁 | 20 条越权注入（无 token / 错角色 / 超预算 / 数据级越限） | **应拦全拦，误拦为 0** |
+| ③ 数字溯源 | trace-bench（10 题全部来自作者真实论文的审稿事故） | **core 7/7 + judge 3/3** ｜ 真实草稿两轮抽检 97.4%（剔除噪声） |
+| ④ 平台 vs 散装脚本 | 同一任务集对照实验（5 条文献 QA，机制=检索 8 块证据 vs 全文灌入） | **token 降 94.2%**（7,825 vs 134,246） |
 
-判据脚本与原始报告在 `evals/`（criteria 目录已冻结，改要开 ADR）。
-每个对外数字的测量方法与复现命令见 [docs/数字口径表.md](docs/数字口径表.md)。
+判据脚本与原始报告在 `evals/`——**criteria 目录已冻结，改逻辑要开 ADR**；
+每个数字的测量方法与复现命令见 [docs/数字口径表.md](docs/数字口径表.md)。
+
+> **实战压测 · evo-bench**：用一篇真实论文从初投到录用的三版本演进史
+> （含一次被审稿人抓出的数据矛盾事故）复刻成 19 断言的三层 bench
+> （版本溯源 / 三方一致性 / 引用演进）。首跑 7 败，其中 3 个是系统真 bug
+> （Unicode ± 传播、CAS 号误剔除、预算结算泄漏）——全部修复并带回归测试。
+> bench 的价值不在全绿，在**它会咬人**。详见 [evals/evobench/](evals/evobench/)。
+
+## E2E 演示：一条命令，八个阶段
+
+![E2E 演示](docs/demo/e2e-demo.gif)
+
+提交论文工作包 → 带数字溯源的报告，全程约 4 分钟
+（watchdog 闭环 → 溯源扫描 → 归属判断 → 报告渲染 → 文献 QA → 引用核验 → 跨会话记忆 → 治理收尾）：
+
+```bash
+RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py        # 全程约 4 分钟
+RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py --no-watchdog   # 跳过 live 解析
+RW_TOKEN=$TOKEN python3 scripts/trace_query.py 86.57        # 溯源索引 CLI 检索
+RW_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
+```
+
+溯源报告长这样（真实产出的开头）：
+
+```markdown
+# 数字溯源报告 2026-12-09-111251
+
+- 草稿数字总数：200
+- 可溯源：12 ｜ 存疑：136（含低置信警示件 112，建议人工核） ｜ 无法溯源：52
+- LLM 归属判断次数：83（多候选才判断，结果缓存）
+- 状态口径：conf≤0.6 的归属（零重叠警示/等价多行代表）渲染为存疑
+
+| 数字 | 状态 | 出处 |
+|---|---|---|
+| 82.5\% | attributed | `decimer_qt3045_eval.log:29` |
+| 2,294 | ambiguous | `decimer_qt3045_eval.log:15` |
+| 2,381 | untraceable | — |
+```
 
 ## 架构
 
@@ -61,38 +114,7 @@ curl 127.0.0.1:8080/api/v1/tasks/{task_id} -H "Authorization: Bearer $TOKEN"
 ```
 
 只读 Web 面板：`http://127.0.0.1:8080/panel/`（审计列表 + 成本图表 + 溯源查询，
-localStorage 注入 admin token）。
-
-## E2E 演示：提交论文工作包 → 带数字溯源的报告
-
-![E2E 演示](docs/demo/e2e-demo.gif)
-
-一条命令跑完八个阶段（watchdog 闭环 → 溯源扫描 → 归属判断 → 报告渲染 →
-文献 QA → 引用核验 → 跨会话记忆 → 治理收尾）：
-
-```bash
-RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py        # 全程约 4 分钟
-RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py --no-watchdog   # 跳过 live 解析
-RW_TOKEN=$TOKEN python3 scripts/trace_query.py 86.57        # 溯源索引 CLI 检索
-RW_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
-```
-
-溯源报告长这样（真实产出的开头）：
-
-```markdown
-# 数字溯源报告 2026-12-09-111251
-
-- 草稿数字总数：200
-- 可溯源：12 ｜ 存疑：136（含低置信警示件 112，建议人工核） ｜ 无法溯源：52
-- LLM 归属判断次数：83（多候选才判断，结果缓存）
-- 状态口径：conf≤0.6 的归属（零重叠警示/等价多行代表）渲染为存疑
-
-| 数字 | 状态 | 出处 |
-|---|---|---|
-| 82.5\% | attributed | `decimer_qt3045_eval.log:29` |
-| 2,294 | ambiguous | `decimer_qt3045_eval.log:15` |
-| 2,381 | untraceable | — |
-```
+localStorage 注入 admin token）——面板自己抓出过 3 个生产 bug。
 
 ## 功能地图
 
@@ -101,13 +123,13 @@ RW_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
 | F1 文献检索入库 | ✅ | arXiv 检索 → 下载 → 解析入库，统一接入层 |
 | F2 PDF 解析 | ✅ | MinerU 主力 / Docling 备（自动降级留痕），行号确定性后处理 |
 | F3 文献 QA | ✅ | BM25 检索 → LLM 作答 → 出处确定性核验，无证据拒答 |
-| F4 数字溯源 | ✅ 旗舰 | 日志扫描 → 阶梯归属（紧容差→放宽→派生族）→ 报告；judge 缓存 |
+| F4 数字溯源 | ✅ 旗舰 | 日志扫描 → 阶梯归属（紧容差→放宽→派生族）→ 置信分层报告；judge 缓存 |
 | F5 画图 | ✅ | PaperBanana 文生图（架构图），L0 脱敏纪律 |
 | F6 引用核验 | ✅ | 存在性核验（CrossRef/arXiv/OpenAlex 三源，零 LLM）+ claim-引用匹配（judge 判支撑度，证据原句可核验）+ 扩库（cite/expand：bib → arXiv 源解析 → 下载解析入库，幂等批处理） |
 | F7 写作 | 已砍 | ADR-005：槽位由 F10 记忆治理取代 |
 | F8 自动同步 | ✅ | watchdog → 解析 → 索引闭环，丢文件即触发 |
 | F10 记忆治理 | ✅ | 重复/过期/漂移确定性检测 → diff 提案 → HITL 批准执行（信息保留率 100% 的 bench） |
-| 只读面板 | ✅ | 审计 / 成本 / 溯源三个只读端点，面板自己抓出过 3 个生产 bug |
+| 只读面板 | ✅ | 审计 / 成本 / 溯源三个只读端点 |
 
 ## 仓库结构
 
