@@ -144,7 +144,7 @@ def test_scene_routing(tmp_path, monkeypatch):
     """memory/hygiene-scan 与 memory/hygiene-apply 走 run_scene 路由可达（HITL 闭环）。"""
     import asyncio
 
-    from rw.v1 import task_pb2
+    from desk.v1 import task_pb2
 
     import worker
     from worker import EventSink

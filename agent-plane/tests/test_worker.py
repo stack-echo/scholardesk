@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))  # worker.py 在 agent-plane 根
 
-from rw.v1 import task_pb2
+from desk.v1 import task_pb2
 
 from integrations import IntegrationHub
 from worker import (

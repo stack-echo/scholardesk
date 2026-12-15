@@ -9,7 +9,7 @@
 - 每 5min 一个 trace/scan（中等、大 result_json——#48 的崩溃场景回归）
 - 每 5min 一个 qa/ask（LLM 调用，token 消耗）
 
-用法：RW_TOKEN=$(...) python3 scripts/soak_stability.py [--minutes 30]
+用法：DESK_TOKEN=$(...) python3 scripts/soak_stability.py [--minutes 30]
 结束后打印 soak 报告（提交数/完成数/worker 存活/卡死数）。
 """
 
@@ -63,9 +63,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=int, default=30)
     args = ap.parse_args()
-    token = os.environ.get("RW_TOKEN") or ""
+    token = os.environ.get("DESK_TOKEN") or ""
     if not token:
-        sys.exit("需要 RW_TOKEN（admin）环境变量")
+        sys.exit("需要 DESK_TOKEN（admin）环境变量")
 
     deadline = time.time() + args.minutes * 60
     submitted: dict[str, str] = {}  # task_id → kind

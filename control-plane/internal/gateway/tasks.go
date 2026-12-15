@@ -14,7 +14,7 @@ import (
 	"github.com/stack-echo/scholardesk/control-plane/internal/scheduler"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
 
-	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+	deskv1 "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1"
 )
 
 // Deps 是 gateway 的依赖注入口（W2 #14 起接入）。
@@ -84,7 +84,7 @@ func (d *Deps) handleSubmitTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, 50000, "insert task failed", TraceIDFrom(r))
 		return
 	}
-	if _, err := d.Sched.Enqueue(r.Context(), &rwv1.TaskRequest{
+	if _, err := d.Sched.Enqueue(r.Context(), &deskv1.TaskRequest{
 		TaskId: taskID, Scene: body.Scene, Action: body.Action,
 		Args: body.Args, TokenBudget: body.TokenBudget,
 		TraceId: TraceIDFrom(r), // trace 穿通：gateway → Stream → agent（§9）

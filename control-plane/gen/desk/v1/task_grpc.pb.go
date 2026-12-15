@@ -2,9 +2,9 @@
 // versions:
 // - protoc-gen-go-grpc v1.5.1
 // - protoc             (unknown)
-// source: rw/v1/task.proto
+// source: desk/v1/task.proto
 
-package rwv1
+package deskv1
 
 import (
 	context "context"
@@ -19,9 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TaskService_SubmitTask_FullMethodName = "/rw.v1.TaskService/SubmitTask"
-	TaskService_GetTask_FullMethodName    = "/rw.v1.TaskService/GetTask"
-	TaskService_CancelTask_FullMethodName = "/rw.v1.TaskService/CancelTask"
+	TaskService_SubmitTask_FullMethodName = "/desk.v1.TaskService/SubmitTask"
+	TaskService_GetTask_FullMethodName    = "/desk.v1.TaskService/GetTask"
+	TaskService_CancelTask_FullMethodName = "/desk.v1.TaskService/CancelTask"
 )
 
 // TaskServiceClient is the client API for TaskService service.
@@ -188,7 +188,7 @@ func _TaskService_CancelTask_Handler(srv interface{}, ctx context.Context, dec f
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var TaskService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "rw.v1.TaskService",
+	ServiceName: "desk.v1.TaskService",
 	HandlerType: (*TaskServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -205,5 +205,5 @@ var TaskService_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "rw/v1/task.proto",
+	Metadata: "desk/v1/task.proto",
 }

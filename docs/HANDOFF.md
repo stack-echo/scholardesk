@@ -9,12 +9,12 @@
 - **下一个任务**：无阻塞项。停车场：F8 语料卫生闸（非论文类解析产物勿进 QA 语料，12-11 压测发现，处置记录见当日 devlog）
 - **⚠️ QA 语料纪律**：workspace/papers/ 只放论文 md；图/表等非论文解析产物会被 F8 自动解析进来污染 BM25——发现 qa 全量拒答先查语料（12-11 实案：13 个图注 md 霸榜 top-24）
 - **F6 增量核验 ✅（2026-12-11）**：watchdog 对 .tex/.bib 变更自动 cite/verify（_cite_verify_core 共用核；exts 已补 .tex/.bib）；冒烟 3/2/1 全中
-- **重启注意**：机器重启后 redis 需重起、/tmp/rwcp 会被系统清理需 `cd control-plane && go build -o /tmp/rwcp ./cmd/control-plane` 重建，然后才是 worker
+- **重启注意**：机器重启后 redis 需重起、/tmp/deskcp 会被系统清理需 `cd control-plane && go build -o /tmp/deskcp ./cmd/control-plane` 重建，然后才是 worker
 - **F6b 扩库战果**：64 条 bib → 39 篇入库（61%）；跳过 25 条全部"正确地抓不到"（19 闭源无 arXiv 源 / 5 相似度不达标与 F6a 判定咬合 / 1 OpenAlex 429）。复测 cite/match：未核验 48→24，在库覆盖 3→27/51；**抓出真实"相反"引用 1 条**（line 145 把 MolScribe 归入"自回归文本解码"，其摘要明写 image-to-graph——judge 判相反经人工核实正确）
 - **cite/expand 场景**：`args.path`=.bib；幂等（md 在库即跳过）、批处理语义（单条失败记 skipped 不炸整批）、会被 timeout reaper 杀（30min）属预期——重投即断点续跑
 - **⚠️ 口径已更新**：置信分层渲染后，demo 报告口径为"可溯源（高置信）12 ｜ 存疑 136（含警示件 112）｜ 无法溯源 52"——旧的 133/23/44 不可再引用；README 判据③仍只引用冻结 bench 成绩（core 7/7 + judge 3/3）+ 抽检 ≥95%（剔除噪声）
-- **E2E 演示**：`scripts/e2e_demo.py`（`RW_TOKEN=$(...) python3 scripts/e2e_demo.py`，`--no-watchdog` 跳过 live 解析）；**#47 已根修**（0005 迁移唯一索引 + INSERT OR IGNORE），重复跑演示不再需要手动清索引——同 run_id 重复扫描自动幂等跳过
-- **trace query CLI**：`scripts/trace_query.py <value> [--tol 1e-3]`（RW_TOKEN admin）；百分数直接输原值，多批次重复条目显示层已去重
+- **E2E 演示**：`scripts/e2e_demo.py`（`DESK_TOKEN=$(...) python3 scripts/e2e_demo.py`，`--no-watchdog` 跳过 live 解析）；**#47 已根修**（0005 迁移唯一索引 + INSERT OR IGNORE），重复跑演示不再需要手动清索引——同 run_id 重复扫描自动幂等跳过
+- **trace query CLI**：`scripts/trace_query.py <value> [--tol 1e-3]`（DESK_TOKEN admin）；百分数直接输原值，多批次重复条目显示层已去重
 - **面板**：`http://127.0.0.1:8080/panel/`（静态壳公开，数据 API admin token 走 localStorage 注入）；新发现三个 bug 已修（cost_ledger 缺迁移 0004 / 定价表 1000 倍单位错 / token_usage 用集成名非 model id）
 - **判据③ 已达标**：trace-bench core 7/7 + judge 3/3（evals/criteria/trace_bench.py，10 题全来自 KGC-CLIP 真实事故；ADR-006 已修订：派生匹配只留乘积族，勿改回和/差）
 - **F5 PaperBanana**：generate 路线 enabled（VLM=qwen3-vl-plus、图像=qwen-image-3.0-pro，经千问 MaaS）；plot 路线禁用（试用笔记有失败记录）；⚠️ provider 补丁在 uv tool 环境内，**`uv tool` 重装/升级 paperbanana 后必须重新打 URL 回退补丁**（site-packages/openai_imagen.py，补丁内容见试用笔记）

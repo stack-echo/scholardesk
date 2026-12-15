@@ -1,6 +1,6 @@
 // Package cost 实现成本治理：预算预留（Lua 原子扣减）+ 结算 + 台账。
 // 冻结点（技术设计 §6.2/§11/§5）：
-//   - 预算 key：rw:cost:budget:u0（剩余 token 数，String 整数）
+//   - 预算 key：desk:cost:budget:u0（剩余 token 数，String 整数）
 //   - 扣减必须 Lua 原子：并发 100 次不超卖（§11 冻结验收）
 //   - 预算耗尽 → 拒绝（HTTP 402 / code 40001），拒绝本身记审计（判据②④共用）
 package cost
@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	budgetKey  = "rw:cost:budget:u0" // §6.2 冻结；u0 = 用户零号
-	resvPrefix = "rw:task:reserved:" // 任务级预留：rw:task:reserved:{task_id}
-	usedPrefix = "rw:task:used:"     // 任务级实际用量：rw:task:used:{task_id}
+	budgetKey  = "desk:cost:budget:u0" // §6.2 冻结；u0 = 用户零号
+	resvPrefix = "desk:task:reserved:" // 任务级预留：desk:task:reserved:{task_id}
+	usedPrefix = "desk:task:used:"     // 任务级实际用量：desk:task:used:{task_id}
 )
 
 // ErrBudgetExceeded 预算不足（hard_deny 时网关返回 402）。

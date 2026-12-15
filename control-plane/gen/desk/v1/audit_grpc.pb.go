@@ -2,9 +2,9 @@
 // versions:
 // - protoc-gen-go-grpc v1.5.1
 // - protoc             (unknown)
-// source: rw/v1/audit.proto
+// source: desk/v1/audit.proto
 
-package rwv1
+package deskv1
 
 import (
 	context "context"
@@ -19,7 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AuditService_QueryTrace_FullMethodName = "/rw.v1.AuditService/QueryTrace"
+	AuditService_QueryTrace_FullMethodName = "/desk.v1.AuditService/QueryTrace"
 )
 
 // AuditServiceClient is the client API for AuditService service.
@@ -114,7 +114,7 @@ func _AuditService_QueryTrace_Handler(srv interface{}, ctx context.Context, dec 
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var AuditService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "rw.v1.AuditService",
+	ServiceName: "desk.v1.AuditService",
 	HandlerType: (*AuditServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -123,5 +123,5 @@ var AuditService_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "rw/v1/audit.proto",
+	Metadata: "desk/v1/audit.proto",
 }

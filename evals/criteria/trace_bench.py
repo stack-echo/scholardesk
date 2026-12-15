@@ -8,7 +8,7 @@
 流程：清空 trace_entries → trace/scan 建索引（session A）→ 合成草稿
 trace/attribute（session B）→ 逐题断言。跨会话正确性由构造保证。
 
-从仓库根目录运行；需要栈在跑（redis + control-plane + worker）+ RW_JWT_SECRET。
+从仓库根目录运行；需要栈在跑（redis + control-plane + worker）+ DESK_JWT_SECRET。
 core 组必须 100% 通过；judge 组报告准确率（LLM 判断，阈值见评测设计 §6）。
 """
 
@@ -29,9 +29,9 @@ DB = os.environ.get("RW_DB", "data/rw.db")
 LOGS = os.environ.get("TRACE_BENCH_LOGS", "workspace/f4-bench/logs")
 ITEMS = os.path.join(os.path.dirname(__file__), "trace_bench_items.jsonl")
 RUN_ID = "trace-bench-v1"
-SECRET = os.environ.get("RW_JWT_SECRET", "")
+SECRET = os.environ.get("DESK_JWT_SECRET", "")
 if not SECRET:
-    sys.exit("RW_JWT_SECRET 未设置（set -a && source .env && set +a）")
+    sys.exit("DESK_JWT_SECRET 未设置（set -a && source .env && set +a）")
 
 
 def admin_token() -> str:

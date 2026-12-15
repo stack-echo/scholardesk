@@ -14,14 +14,14 @@ import (
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/protobuf/proto"
 
-	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+	deskv1 "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1"
 )
 
 // 冻结的 Redis 结构（技术设计 §6.2）
 const (
-	StreamTasks = "rw:stream:tasks"
+	StreamTasks = "desk:stream:tasks"
 	GroupAgents = "agents"
-	streamDLQ   = "rw:stream:tasks:dlq" // 死信：超过最大投递次数的任务
+	streamDLQ   = "desk:stream:tasks:dlq" // 死信：超过最大投递次数的任务
 
 	fieldPayload = "payload" // base64(proto.Marshal(TaskRequest))
 )
@@ -49,7 +49,7 @@ func (s *Scheduler) EnsureGroup(ctx context.Context) error {
 }
 
 // Enqueue 投递任务，返回 Stream 条目 ID。
-func (s *Scheduler) Enqueue(ctx context.Context, task *rwv1.TaskRequest) (string, error) {
+func (s *Scheduler) Enqueue(ctx context.Context, task *deskv1.TaskRequest) (string, error) {
 	raw, err := proto.Marshal(task)
 	if err != nil {
 		return "", fmt.Errorf("marshal task: %w", err)
@@ -65,7 +65,7 @@ func (s *Scheduler) Enqueue(ctx context.Context, task *rwv1.TaskRequest) (string
 }
 
 // Handler 处理一条任务；返回 nil 则 ACK，返回 error 则留在 pending 等重试。
-type Handler func(ctx context.Context, task *rwv1.TaskRequest) error
+type Handler func(ctx context.Context, task *deskv1.TaskRequest) error
 
 // Consume 消费循环：XREADGROUP 阻塞拉新消息，成功后 ACK。
 // consumer 是消费者名（如 "agent-plane-1"），用于 pending 归属与重投。
@@ -175,7 +175,7 @@ func (s *Scheduler) PendingCount(ctx context.Context) (int64, error) {
 	return p.Count, nil
 }
 
-func decode(v any) (*rwv1.TaskRequest, error) {
+func decode(v any) (*deskv1.TaskRequest, error) {
 	s, ok := v.(string)
 	if !ok {
 		return nil, errors.New("payload missing or not string")
@@ -184,7 +184,7 @@ func decode(v any) (*rwv1.TaskRequest, error) {
 	if err != nil {
 		return nil, fmt.Errorf("base64: %w", err)
 	}
-	var task rwv1.TaskRequest
+	var task deskv1.TaskRequest
 	if err := proto.Unmarshal(raw, &task); err != nil {
 		return nil, fmt.Errorf("unmarshal task: %w", err)
 	}

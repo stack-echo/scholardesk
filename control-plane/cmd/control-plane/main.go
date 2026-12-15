@@ -28,7 +28,7 @@ import (
 	"github.com/stack-echo/scholardesk/control-plane/internal/telemetry"
 	"github.com/stack-echo/scholardesk/control-plane/internal/watchdog"
 
-	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+	deskv1 "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1"
 )
 
 func main() {
@@ -96,8 +96,8 @@ func serve() error {
 		grpc.MaxRecvMsgSize(64<<20),
 		grpc.MaxSendMsgSize(64<<20),
 	)
-	rwv1.RegisterEventServiceServer(grpcSrv, eventsrv.New(db, ledger))
-	rwv1.RegisterAuditServiceServer(grpcSrv, auditsrv.New(db))
+	deskv1.RegisterEventServiceServer(grpcSrv, eventsrv.New(db, ledger))
+	deskv1.RegisterAuditServiceServer(grpcSrv, auditsrv.New(db))
 	go func() {
 		if err := grpcSrv.Serve(lis); err != nil {
 			slog.Error("grpc serve failed", "err", err)
@@ -130,7 +130,7 @@ func serve() error {
 				slog.Error("watchdog insert task failed", "err", err)
 				return
 			}
-			if _, err := sched.Enqueue(ctx, &rwv1.TaskRequest{
+			if _, err := sched.Enqueue(ctx, &deskv1.TaskRequest{
 				TaskId: taskID, Scene: "sync", Action: "file-changed",
 				Args: args, TraceId: telemetry.NewTraceID(),
 			}); err != nil {
@@ -182,7 +182,7 @@ func serve() error {
 }
 
 // tokenCmd：control-plane token -role=admin -sub=me
-// 用 env 里的 RW_JWT_SECRET 离线签发，token 供 CLI `rw` 使用。
+// 用 env 里的 DESK_JWT_SECRET 离线签发，token 供 CLI `rw` 使用。
 func tokenCmd(args []string) {
 	fs := flag.NewFlagSet("token", flag.ExitOnError)
 	configPath := fs.String("config", "config.yaml", "config.yaml 路径")

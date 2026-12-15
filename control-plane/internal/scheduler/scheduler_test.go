@@ -11,7 +11,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+	deskv1 "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1"
 )
 
 func newTestScheduler(t *testing.T) *Scheduler {
@@ -31,8 +31,8 @@ func newTestScheduler(t *testing.T) *Scheduler {
 	return s
 }
 
-func sampleTask(id string) *rwv1.TaskRequest {
-	return &rwv1.TaskRequest{
+func sampleTask(id string) *deskv1.TaskRequest {
+	return &deskv1.TaskRequest{
 		TaskId:      id,
 		Scene:       "lit-workflow",
 		Action:      "search",
@@ -51,9 +51,9 @@ func TestEnqueueConsumeAck(t *testing.T) {
 		t.Fatalf("enqueue: %v", err)
 	}
 
-	got := make(chan *rwv1.TaskRequest, 1)
+	got := make(chan *deskv1.TaskRequest, 1)
 	go func() {
-		_ = s.Consume(ctx, "test-consumer", func(_ context.Context, task *rwv1.TaskRequest) error {
+		_ = s.Consume(ctx, "test-consumer", func(_ context.Context, task *deskv1.TaskRequest) error {
 			got <- task
 			return nil
 		})
@@ -90,7 +90,7 @@ func TestRetryThenDeadLetter(t *testing.T) {
 	}
 
 	// 消费两次都失败（模拟崩溃消费者：拿走不 ACK）
-	failHandler := func(_ context.Context, _ *rwv1.TaskRequest) error {
+	failHandler := func(_ context.Context, _ *deskv1.TaskRequest) error {
 		return errors.New("simulated failure")
 	}
 	for i := 0; i < 2; i++ {
@@ -137,7 +137,7 @@ func TestCorruptPayloadGoesToDLQ(t *testing.T) {
 	}
 
 	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	_ = s.Consume(cctx, "test-consumer", func(context.Context, *rwv1.TaskRequest) error {
+	_ = s.Consume(cctx, "test-consumer", func(context.Context, *deskv1.TaskRequest) error {
 		t.Fatal("corrupt payload must not reach handler")
 		return nil
 	})

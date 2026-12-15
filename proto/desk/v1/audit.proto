@@ -1,8 +1,8 @@
 syntax = "proto3";
 
-package rw.v1;
+package desk.v1;
 
-option go_package = "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1;rwv1";
+option go_package = "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1;deskv1";
 
 // AuditService：审计与溯源的对外只读查询（CLI / W7 只读面板）。
 service AuditService {

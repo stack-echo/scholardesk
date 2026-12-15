@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "agent-plane"))
 sys.path.insert(0, str(REPO / "agent-plane" / "gen"))
 
-from rw.v1 import task_pb2  # noqa: E402
+from desk.v1 import task_pb2  # noqa: E402
 
 from integrations import IntegrationHub  # noqa: E402
 from worker import EventSink, run_qa_ask  # noqa: E402

@@ -46,7 +46,7 @@ JUDGE_URL = (
     + "/chat/completions"
 )
 
-SECRET = os.environ.get("RW_JWT_SECRET", "")
+SECRET = os.environ.get("DESK_JWT_SECRET", "")
 QWEN_KEY = os.environ.get("QWEN_API_KEY", "")
 DEEPSEEK_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
 

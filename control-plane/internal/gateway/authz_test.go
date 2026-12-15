@@ -18,7 +18,7 @@ var authzTestSecret = strings.Repeat("s", 32)
 // db 用于验证"拒绝必落审计"（判据②）。
 func protected(t *testing.T) (http.Handler, *store.DB) {
 	t.Helper()
-	db, err := store.Open(t.TempDir() + "/rw.db")
+	db, err := store.Open(t.TempDir() + "/desk.db")
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

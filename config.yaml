@@ -2,9 +2,9 @@
 # 层级：默认值 < 本文件 < 环境变量（RW_*）；密钥只走环境变量，永不进本文件。
 server:   { http_port: 8080, grpc_port: 50051 }
 redis:    { addr: "localhost:6379" }
-db:       { path: "./data/rw.db" }
+db:       { path: "./data/desk.db" }
 workspace: { watch_dirs: ["./workspace/papers", "./workspace/exp"] }
-auth:     { jwt_secret_env: "RW_JWT_SECRET", token_ttl: "24h" }
+auth:     { jwt_secret_env: "DESK_JWT_SECRET", token_ttl: "24h" }
 cost:     { weekly_budget_tokens: 2000000, hard_deny: true }
 watchdog: { enabled: true, debounce_ms: 800, exts: [".pdf", ".md", ".json", ".tex", ".bib"] }  # F8 闭环（#24）+ F6 增量引用核验（ADR-007）
 agent:    { model: "deepseek-chat", max_task_minutes: 30 }

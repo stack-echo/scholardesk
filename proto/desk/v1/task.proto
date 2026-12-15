@@ -1,8 +1,8 @@
 syntax = "proto3";
 
-package rw.v1;
+package desk.v1;
 
-option go_package = "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1;rwv1";
+option go_package = "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1;deskv1";
 
 // TaskService：任务生命周期管理。
 // 调用方：CLI/网关（提交与查询）；控制面内部将 TaskRequest 投递进 Redis Stream。

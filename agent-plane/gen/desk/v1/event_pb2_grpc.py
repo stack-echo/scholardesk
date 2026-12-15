@@ -2,7 +2,7 @@
 """Client and server classes corresponding to protobuf-defined services."""
 import grpc
 
-from rw.v1 import event_pb2 as rw_dot_v1_dot_event__pb2
+from desk.v1 import event_pb2 as desk_dot_v1_dot_event__pb2
 
 
 class EventServiceStub(object):
@@ -17,14 +17,14 @@ class EventServiceStub(object):
             channel: A grpc.Channel.
         """
         self.PushEvents = channel.stream_unary(
-                '/rw.v1.EventService/PushEvents',
-                request_serializer=rw_dot_v1_dot_event__pb2.Event.SerializeToString,
-                response_deserializer=rw_dot_v1_dot_event__pb2.PushEventsResponse.FromString,
+                '/desk.v1.EventService/PushEvents',
+                request_serializer=desk_dot_v1_dot_event__pb2.Event.SerializeToString,
+                response_deserializer=desk_dot_v1_dot_event__pb2.PushEventsResponse.FromString,
                 _registered_method=True)
         self.WatchEvents = channel.unary_stream(
-                '/rw.v1.EventService/WatchEvents',
-                request_serializer=rw_dot_v1_dot_event__pb2.WatchEventsRequest.SerializeToString,
-                response_deserializer=rw_dot_v1_dot_event__pb2.Event.FromString,
+                '/desk.v1.EventService/WatchEvents',
+                request_serializer=desk_dot_v1_dot_event__pb2.WatchEventsRequest.SerializeToString,
+                response_deserializer=desk_dot_v1_dot_event__pb2.Event.FromString,
                 _registered_method=True)
 
 
@@ -52,19 +52,19 @@ def add_EventServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'PushEvents': grpc.stream_unary_rpc_method_handler(
                     servicer.PushEvents,
-                    request_deserializer=rw_dot_v1_dot_event__pb2.Event.FromString,
-                    response_serializer=rw_dot_v1_dot_event__pb2.PushEventsResponse.SerializeToString,
+                    request_deserializer=desk_dot_v1_dot_event__pb2.Event.FromString,
+                    response_serializer=desk_dot_v1_dot_event__pb2.PushEventsResponse.SerializeToString,
             ),
             'WatchEvents': grpc.unary_stream_rpc_method_handler(
                     servicer.WatchEvents,
-                    request_deserializer=rw_dot_v1_dot_event__pb2.WatchEventsRequest.FromString,
-                    response_serializer=rw_dot_v1_dot_event__pb2.Event.SerializeToString,
+                    request_deserializer=desk_dot_v1_dot_event__pb2.WatchEventsRequest.FromString,
+                    response_serializer=desk_dot_v1_dot_event__pb2.Event.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'rw.v1.EventService', rpc_method_handlers)
+            'desk.v1.EventService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('rw.v1.EventService', rpc_method_handlers)
+    server.add_registered_method_handlers('desk.v1.EventService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
@@ -87,9 +87,9 @@ class EventService(object):
         return grpc.experimental.stream_unary(
             request_iterator,
             target,
-            '/rw.v1.EventService/PushEvents',
-            rw_dot_v1_dot_event__pb2.Event.SerializeToString,
-            rw_dot_v1_dot_event__pb2.PushEventsResponse.FromString,
+            '/desk.v1.EventService/PushEvents',
+            desk_dot_v1_dot_event__pb2.Event.SerializeToString,
+            desk_dot_v1_dot_event__pb2.PushEventsResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -114,9 +114,9 @@ class EventService(object):
         return grpc.experimental.unary_stream(
             request,
             target,
-            '/rw.v1.EventService/WatchEvents',
-            rw_dot_v1_dot_event__pb2.WatchEventsRequest.SerializeToString,
-            rw_dot_v1_dot_event__pb2.Event.FromString,
+            '/desk.v1.EventService/WatchEvents',
+            desk_dot_v1_dot_event__pb2.WatchEventsRequest.SerializeToString,
+            desk_dot_v1_dot_event__pb2.Event.FromString,
             options,
             channel_credentials,
             insecure,

@@ -31,8 +31,8 @@ import grpc
 import jwt
 import redis.asyncio as aioredis
 import yaml
+from desk.v1 import audit_pb2, audit_pb2_grpc, event_pb2, event_pb2_grpc, task_pb2
 from opentelemetry import trace
-from rw.v1 import audit_pb2, audit_pb2_grpc, event_pb2, event_pb2_grpc, task_pb2
 
 import memory_hygiene
 import tracelib
@@ -53,7 +53,7 @@ from telemetry import init_tracer, is_valid_trace_id, new_trace_id, remote_paren
 
 logger = logging.getLogger("worker")
 
-STREAM = "rw:stream:tasks"  # 技术设计 §6.2 冻结
+STREAM = "desk:stream:tasks"  # 技术设计 §6.2 冻结
 GROUP = "agents"
 CONSUMER = "agent-plane-1"
 
@@ -1344,7 +1344,7 @@ async def main() -> None:
 
     redis_addr = os.environ.get("REDIS_ADDR", "127.0.0.1:6379")
     grpc_addr = os.environ.get("RW_GRPC_ADDR", "127.0.0.1:50051")
-    secret = os.environ["RW_JWT_SECRET"]
+    secret = os.environ["DESK_JWT_SECRET"]
     token = make_agent_token(secret)
 
     # 统一接入层（§10.3）：注册表驱动，invoke 懒启动各集成

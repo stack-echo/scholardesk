@@ -2,7 +2,7 @@
 """Client and server classes corresponding to protobuf-defined services."""
 import grpc
 
-from rw.v1 import audit_pb2 as rw_dot_v1_dot_audit__pb2
+from desk.v1 import audit_pb2 as desk_dot_v1_dot_audit__pb2
 
 
 class AuditServiceStub(object):
@@ -16,9 +16,9 @@ class AuditServiceStub(object):
             channel: A grpc.Channel.
         """
         self.QueryTrace = channel.unary_unary(
-                '/rw.v1.AuditService/QueryTrace',
-                request_serializer=rw_dot_v1_dot_audit__pb2.TraceQuery.SerializeToString,
-                response_deserializer=rw_dot_v1_dot_audit__pb2.TraceResult.FromString,
+                '/desk.v1.AuditService/QueryTrace',
+                request_serializer=desk_dot_v1_dot_audit__pb2.TraceQuery.SerializeToString,
+                response_deserializer=desk_dot_v1_dot_audit__pb2.TraceResult.FromString,
                 _registered_method=True)
 
 
@@ -38,14 +38,14 @@ def add_AuditServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'QueryTrace': grpc.unary_unary_rpc_method_handler(
                     servicer.QueryTrace,
-                    request_deserializer=rw_dot_v1_dot_audit__pb2.TraceQuery.FromString,
-                    response_serializer=rw_dot_v1_dot_audit__pb2.TraceResult.SerializeToString,
+                    request_deserializer=desk_dot_v1_dot_audit__pb2.TraceQuery.FromString,
+                    response_serializer=desk_dot_v1_dot_audit__pb2.TraceResult.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'rw.v1.AuditService', rpc_method_handlers)
+            'desk.v1.AuditService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('rw.v1.AuditService', rpc_method_handlers)
+    server.add_registered_method_handlers('desk.v1.AuditService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
@@ -67,9 +67,9 @@ class AuditService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/rw.v1.AuditService/QueryTrace',
-            rw_dot_v1_dot_audit__pb2.TraceQuery.SerializeToString,
-            rw_dot_v1_dot_audit__pb2.TraceResult.FromString,
+            '/desk.v1.AuditService/QueryTrace',
+            desk_dot_v1_dot_audit__pb2.TraceQuery.SerializeToString,
+            desk_dot_v1_dot_audit__pb2.TraceResult.FromString,
             options,
             channel_credentials,
             insecure,

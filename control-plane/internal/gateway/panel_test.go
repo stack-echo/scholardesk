@@ -12,7 +12,7 @@ import (
 
 func panelDeps(t *testing.T) *Deps {
 	t.Helper()
-	db, err := store.Open(t.TempDir() + "/rw.db")
+	db, err := store.Open(t.TempDir() + "/desk.db")
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

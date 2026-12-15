@@ -17,14 +17,14 @@ import (
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
 
-	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+	deskv1 "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1"
 )
 
 var testSecret = strings.Repeat("s", 32)
 
-func dialer(t *testing.T) (*store.DB, rwv1.AuditServiceClient) {
+func dialer(t *testing.T) (*store.DB, deskv1.AuditServiceClient) {
 	t.Helper()
-	db, err := store.Open(t.TempDir() + "/rw.db")
+	db, err := store.Open(t.TempDir() + "/desk.db")
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -32,7 +32,7 @@ func dialer(t *testing.T) (*store.DB, rwv1.AuditServiceClient) {
 
 	lis := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer(grpc.UnaryInterceptor(ReadOnlyInterceptor(testSecret)))
-	rwv1.RegisterAuditServiceServer(srv, New(db))
+	deskv1.RegisterAuditServiceServer(srv, New(db))
 	go srv.Serve(lis)
 	t.Cleanup(srv.Stop)
 
@@ -45,7 +45,7 @@ func dialer(t *testing.T) (*store.DB, rwv1.AuditServiceClient) {
 		t.Fatalf("dial: %v", err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	return db, rwv1.NewAuditServiceClient(conn)
+	return db, deskv1.NewAuditServiceClient(conn)
 }
 
 func tokenCtx(t *testing.T, role string) context.Context {
@@ -74,7 +74,7 @@ func TestQueryTraceValueMode(t *testing.T) {
 	seed(t, db)
 
 	v := 0.875
-	res, err := cli.QueryTrace(tokenCtx(t, authn.RoleAgent), &rwv1.TraceQuery{Value: &v})
+	res, err := cli.QueryTrace(tokenCtx(t, authn.RoleAgent), &deskv1.TraceQuery{Value: &v})
 	if err != nil {
 		t.Fatalf("query: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestQueryTraceValueMode(t *testing.T) {
 	}
 
 	// admin 角色同样放行（CLI / W7 面板通道）
-	if _, err := cli.QueryTrace(tokenCtx(t, authn.RoleAdmin), &rwv1.TraceQuery{Value: &v}); err != nil {
+	if _, err := cli.QueryTrace(tokenCtx(t, authn.RoleAdmin), &deskv1.TraceQuery{Value: &v}); err != nil {
 		t.Fatalf("admin query: %v", err)
 	}
 
@@ -113,7 +113,7 @@ func TestQueryTraceDerived(t *testing.T) {
 
 	v := 2502.0
 	res, err := cli.QueryTrace(tokenCtx(t, authn.RoleAgent),
-		&rwv1.TraceQuery{Value: &v, Derived: true})
+		&deskv1.TraceQuery{Value: &v, Derived: true})
 	if err != nil {
 		t.Fatalf("derived query: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestQueryTraceDerived(t *testing.T) {
 	}
 
 	// 直接值查 2502 应无命中（派生不是撞大运）
-	res2, err := cli.QueryTrace(tokenCtx(t, authn.RoleAgent), &rwv1.TraceQuery{Value: &v})
+	res2, err := cli.QueryTrace(tokenCtx(t, authn.RoleAgent), &deskv1.TraceQuery{Value: &v})
 	if err != nil {
 		t.Fatalf("value query: %v", err)
 	}
@@ -142,17 +142,17 @@ func TestQueryTraceAuthz(t *testing.T) {
 	v := 0.875
 
 	// 无 token → Unauthenticated
-	if _, err := cli.QueryTrace(context.Background(), &rwv1.TraceQuery{Value: &v}); status.Code(err) != codes.Unauthenticated {
+	if _, err := cli.QueryTrace(context.Background(), &deskv1.TraceQuery{Value: &v}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("no token: want Unauthenticated, got %v", err)
 	}
 	// artifact 模式 → Unimplemented（W7 才做）
 	if _, err := cli.QueryTrace(tokenCtx(t, authn.RoleAgent),
-		&rwv1.TraceQuery{Artifact: "table2.tex"}); status.Code(err) != codes.Unimplemented {
+		&deskv1.TraceQuery{Artifact: "table2.tex"}); status.Code(err) != codes.Unimplemented {
 		t.Fatalf("artifact mode: want Unimplemented, got %v", err)
 	}
 	// derived 缺 value → InvalidArgument
 	if _, err := cli.QueryTrace(tokenCtx(t, authn.RoleAgent),
-		&rwv1.TraceQuery{Derived: true}); status.Code(err) != codes.InvalidArgument {
+		&deskv1.TraceQuery{Derived: true}); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("derived without value: want InvalidArgument, got %v", err)
 	}
 }

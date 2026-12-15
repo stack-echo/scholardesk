@@ -18,15 +18,15 @@ import (
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
 
-	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+	deskv1 "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1"
 )
 
 // DefaultRelTol 值查默认相对容差（阶梯第一级，issue #27 预注册规则）。
 const DefaultRelTol = 1e-6
 
-// Server 实现 rwv1.AuditServiceServer。
+// Server 实现 deskv1.AuditServiceServer。
 type Server struct {
-	rwv1.UnimplementedAuditServiceServer
+	deskv1.UnimplementedAuditServiceServer
 	store *store.DB
 }
 
@@ -34,7 +34,7 @@ func New(db *store.DB) *Server { return &Server{store: db} }
 
 // QueryTrace 溯源查询：值查（value 设置）/ 派生匹配（derived=true）两种模式互斥；
 // artifact+locator 模式留给 W7 只读面板（v1 未实现）。
-func (s *Server) QueryTrace(ctx context.Context, q *rwv1.TraceQuery) (*rwv1.TraceResult, error) {
+func (s *Server) QueryTrace(ctx context.Context, q *deskv1.TraceQuery) (*deskv1.TraceResult, error) {
 	tol := q.RelTol
 	if tol <= 0 {
 		tol = DefaultRelTol
@@ -46,16 +46,16 @@ func (s *Server) QueryTrace(ctx context.Context, q *rwv1.TraceQuery) (*rwv1.Trac
 		return nil, status.Error(codes.InvalidArgument, "derived mode requires value")
 	}
 
-	res := &rwv1.TraceResult{}
+	res := &deskv1.TraceResult{}
 	if q.Derived {
 		matches, err := s.store.FindDerivedTraces(*q.Value, tol, q.ContextTerms)
 		if err != nil {
 			return nil, status.Errorf(codes.Internal, "derived query: %v", err)
 		}
 		for _, m := range matches {
-			res.Matches = append(res.Matches, &rwv1.TraceMatch{
+			res.Matches = append(res.Matches, &deskv1.TraceMatch{
 				Method:  m.Method,
-				Sources: []*rwv1.TraceCandidate{toCandidate(m.A), toCandidate(m.B)},
+				Sources: []*deskv1.TraceCandidate{toCandidate(m.A), toCandidate(m.B)},
 			})
 		}
 	} else {
@@ -64,9 +64,9 @@ func (s *Server) QueryTrace(ctx context.Context, q *rwv1.TraceQuery) (*rwv1.Trac
 			return nil, status.Errorf(codes.Internal, "value query: %v", err)
 		}
 		for _, e := range entries {
-			res.Matches = append(res.Matches, &rwv1.TraceMatch{
+			res.Matches = append(res.Matches, &deskv1.TraceMatch{
 				Method:  "value",
-				Sources: []*rwv1.TraceCandidate{toCandidate(e)},
+				Sources: []*deskv1.TraceCandidate{toCandidate(e)},
 			})
 		}
 	}
@@ -87,8 +87,8 @@ func (s *Server) QueryTrace(ctx context.Context, q *rwv1.TraceQuery) (*rwv1.Trac
 	return res, nil
 }
 
-func toCandidate(e store.TraceEntry) *rwv1.TraceCandidate {
-	return &rwv1.TraceCandidate{
+func toCandidate(e store.TraceEntry) *deskv1.TraceCandidate {
+	return &deskv1.TraceCandidate{
 		TaskId:     e.TaskID,
 		RunId:      e.RunID,
 		SourceFile: e.FilePath,

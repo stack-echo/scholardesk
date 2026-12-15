@@ -1,8 +1,8 @@
 syntax = "proto3";
 
-package rw.v1;
+package desk.v1;
 
-option go_package = "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1;rwv1";
+option go_package = "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1;deskv1";
 
 // EventService：智能体面 → 控制面的实时事件上报（双向流的一翼），
 // 以及 CLI/只读面板的事件订阅。

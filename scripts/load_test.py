@@ -8,7 +8,7 @@
   延迟分布与吞吐，统计终态。
 
 用法：
-    RW_TOKEN=$(...) python3 scripts/load_test.py \
+    DESK_TOKEN=$(...) python3 scripts/load_test.py \
         [--gw-requests 600] [--gw-concurrency 20] \
         [--agent-tasks 60] [--skip-agent] [--skip-gateway]
 
@@ -249,9 +249,9 @@ def main() -> int:
     ap.add_argument("--skip-agent", action="store_true")
     ap.add_argument("--skip-gateway", action="store_true")
     args = ap.parse_args()
-    token = os.environ.get("RW_TOKEN") or ""
+    token = os.environ.get("DESK_TOKEN") or ""
     if not token:
-        sys.exit("需要 RW_TOKEN（admin）环境变量")
+        sys.exit("需要 DESK_TOKEN（admin）环境变量")
 
     gw = (
         []

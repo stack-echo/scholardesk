@@ -12,7 +12,7 @@ import (
 
 // issue #45：DONE 任务的 GET 返回 result_json 全文（dogfooding 发现 #1 的修复验收）
 func TestGetTaskReturnsResultJSON(t *testing.T) {
-	db, err := store.Open(filepath.Join(t.TempDir(), "rw.db"))
+	db, err := store.Open(filepath.Join(t.TempDir(), "desk.db"))
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestGetTaskReturnsResultJSON(t *testing.T) {
 
 // 老任务/无结果任务：安静省略 result_json，不报错
 func TestGetTaskWithoutResultOmitsField(t *testing.T) {
-	db, err := store.Open(filepath.Join(t.TempDir(), "rw.db"))
+	db, err := store.Open(filepath.Join(t.TempDir(), "desk.db"))
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}

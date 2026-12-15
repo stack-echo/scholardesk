@@ -5,9 +5,9 @@
 的归属判断场景。论文里的百分数直接输原值（86.57），端点自动 /100 归一。
 
 用法：
-  RW_TOKEN=$(...) python3 scripts/trace_query.py 86.57
-  RW_TOKEN=$(...) python3 scripts/trace_query.py 459 --tol 1e-3
-  RW_TOKEN=$(...) python3 scripts/trace_query.py 0.8657 --json
+  DESK_TOKEN=$(...) python3 scripts/trace_query.py 86.57
+  DESK_TOKEN=$(...) python3 scripts/trace_query.py 459 --tol 1e-3
+  DESK_TOKEN=$(...) python3 scripts/trace_query.py 0.8657 --json
 """
 
 import argparse
@@ -33,9 +33,9 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="输出原始 JSON")
     args = ap.parse_args()
 
-    token = os.environ.get("RW_TOKEN") or ""
+    token = os.environ.get("DESK_TOKEN") or ""
     if not token:
-        sys.exit("需要 RW_TOKEN（admin）环境变量")
+        sys.exit("需要 DESK_TOKEN（admin）环境变量")
 
     url = f"{GATEWAY}/api/v1/trace/query?value={args.value}&rel_tol={args.tol}"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})

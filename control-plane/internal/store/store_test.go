@@ -9,7 +9,7 @@ import (
 
 func openTmp(t *testing.T) *DB {
 	t.Helper()
-	db, err := Open(filepath.Join(t.TempDir(), "rw.db"))
+	db, err := Open(filepath.Join(t.TempDir(), "desk.db"))
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}

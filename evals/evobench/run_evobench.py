@@ -6,7 +6,7 @@
   L2 三方一致性：回复信/正文/真实文件数字对撞（RC2 真实审稿事故）
   L3 引用演进：v1→v3 新增 5 条全 verified + kgbert2019 回归锚点
 
-前置：栈已起（redis + 控制面 + worker）；RW_TOKEN=admin。
+前置：栈已起（redis + 控制面 + worker）；DESK_TOKEN=admin。
 机制：逐单元格清空 trace_entries → 扫对应时代日志 → 归属断言 → 恢复原索引
 （表级备份恢复，不动网关进程）。判官调用走平台正常路径（judge 缓存复用）。
 """
@@ -25,9 +25,9 @@ FIX = Path(__file__).parent / "fixtures"
 GATEWAY = "http://127.0.0.1:8080"
 DB = REPO / "data" / "rw.db"
 
-TOKEN = os.environ.get("RW_TOKEN") or ""
+TOKEN = os.environ.get("DESK_TOKEN") or ""
 if not TOKEN:
-    raise SystemExit("需要 RW_TOKEN（admin）环境变量")
+    raise SystemExit("需要 DESK_TOKEN（admin）环境变量")
 
 
 def http(method: str, path: str, body: dict | None = None) -> dict:

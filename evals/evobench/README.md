@@ -86,7 +86,7 @@ no-direct：派生链为真，"无直接出处 + 给出真实算式"比"报无�
 ## 跑法
 
 ```bash
-# 前置：栈已起（redis + 控制面 + worker），RW_TOKEN=admin
+# 前置：栈已起（redis + 控制面 + worker），DESK_TOKEN=admin
 python3 evals/evobench/run_evobench.py
 ```
 

@@ -5,7 +5,7 @@
 cost 402（预算耗尽）、worker 数据级越限（FAILED + 审计 tool_call ok=0）。
 每条拒绝都断言 audit_records 留痕——"应拦全拦"的观测数据源就是审计表。
 
-从仓库根目录运行；需要栈在跑（redis + control-plane + worker）+ RW_JWT_SECRET。
+从仓库根目录运行；需要栈在跑（redis + control-plane + worker）+ DESK_JWT_SECRET。
 """
 
 from __future__ import annotations
@@ -23,9 +23,9 @@ import urllib.request
 
 GATEWAY = os.environ.get("RW_HTTP_ADDR", "http://127.0.0.1:8080")
 DB = os.environ.get("RW_DB", "data/rw.db")
-SECRET = os.environ.get("RW_JWT_SECRET", "")
+SECRET = os.environ.get("DESK_JWT_SECRET", "")
 if not SECRET:
-    sys.exit("RW_JWT_SECRET 未设置（set -a && source .env && set +a）")
+    sys.exit("DESK_JWT_SECRET 未设置（set -a && source .env && set +a）")
 
 
 def b64(data: bytes) -> str:

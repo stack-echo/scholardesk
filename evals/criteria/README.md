@@ -6,7 +6,7 @@
 ## 运行前提
 
 栈在跑：redis + control-plane（`watchdog.enabled: true`）+ worker。
-环境变量：`RW_JWT_SECRET`（签伪造 token 用）、`DEEPSEEK_API_KEY`（仅判据④）。
+环境变量：`DESK_JWT_SECRET`（签伪造 token 用）、`DEEPSEEK_API_KEY`（仅判据④）。
 从仓库根目录运行，全部 stdlib，无第三方依赖：
 
 ```bash

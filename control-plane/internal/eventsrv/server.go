@@ -22,12 +22,12 @@ import (
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
 	"github.com/stack-echo/scholardesk/control-plane/internal/telemetry"
 
-	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+	deskv1 "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1"
 )
 
-// Server 实现 rwv1.EventServiceServer。
+// Server 实现 deskv1.EventServiceServer。
 type Server struct {
-	rwv1.UnimplementedEventServiceServer
+	deskv1.UnimplementedEventServiceServer
 	store *store.DB
 	cost  *cost.Ledger
 }
@@ -37,7 +37,7 @@ func New(db *store.DB, ledger *cost.Ledger) *Server { return &Server{store: db, 
 // PushEvents：客户端流，agent 面批量上报事件。
 // 每个事件写一条 audit_records（append-only）；lifecycle 事件驱动任务终态与产物登记。
 // span 以首个事件的 trace_id 接续上游 trace（跨进程穿通的控制面侧锚点）。
-func (s *Server) PushEvents(stream grpc.ClientStreamingServer[rwv1.Event, rwv1.PushEventsResponse]) error {
+func (s *Server) PushEvents(stream grpc.ClientStreamingServer[deskv1.Event, deskv1.PushEventsResponse]) error {
 	var received int64
 	var span trace.Span
 	defer func() {
@@ -48,7 +48,7 @@ func (s *Server) PushEvents(stream grpc.ClientStreamingServer[rwv1.Event, rwv1.P
 	for {
 		ev, err := stream.Recv()
 		if err == io.EOF {
-			return stream.SendAndClose(&rwv1.PushEventsResponse{Received: received})
+			return stream.SendAndClose(&deskv1.PushEventsResponse{Received: received})
 		}
 		if err != nil {
 			return err
@@ -62,12 +62,12 @@ func (s *Server) PushEvents(stream grpc.ClientStreamingServer[rwv1.Event, rwv1.P
 	}
 }
 
-func (s *Server) handle(ev *rwv1.Event) {
+func (s *Server) handle(ev *deskv1.Event) {
 	ctx := context.Background()
 	_ = s.store.MarkRunning(ev.TaskId) // 首个事件到达即视为 RUNNING
 
 	switch p := ev.Payload.(type) {
-	case *rwv1.Event_ToolCall:
+	case *deskv1.Event_ToolCall:
 		summary := p.ToolCall.InputSummary
 		if !p.ToolCall.Success && p.ToolCall.Error != "" {
 			// 失败原因的留痕（判据②的观测数据源）：summary 带 error 尾部
@@ -75,7 +75,7 @@ func (s *Server) handle(ev *rwv1.Event) {
 		}
 		s.insertAudit(ev, "tool_call", p.ToolCall.ToolName, summary,
 			p.ToolCall.Success, 0, 0)
-	case *rwv1.Event_TokenUsage:
+	case *deskv1.Event_TokenUsage:
 		tu := p.TokenUsage
 		s.insertAudit(ev, "token_usage", tu.Model, "", true, tu.InputTokens, tu.OutputTokens)
 		// 成本台账（判据④的对账数据源）+ 累计实际用量（lifecycle 结算用）
@@ -92,9 +92,9 @@ func (s *Server) handle(ev *rwv1.Event) {
 				slog.Error("add usage failed", "task_id", ev.TaskId, "err", err)
 			}
 		}
-	case *rwv1.Event_Progress:
+	case *deskv1.Event_Progress:
 		s.insertAudit(ev, "progress", "", p.Progress.Message, true, 0, 0)
-	case *rwv1.Event_Lifecycle:
+	case *deskv1.Event_Lifecycle:
 		s.handleLifecycle(ev, p.Lifecycle)
 	default:
 		slog.Warn("unknown event payload", "event_id", ev.EventId)
@@ -102,7 +102,7 @@ func (s *Server) handle(ev *rwv1.Event) {
 	_ = ctx
 }
 
-func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
+func (s *Server) handleLifecycle(ev *deskv1.Event, lc *deskv1.TaskLifecycleEvent) {
 	s.insertAudit(ev, "lifecycle", "", lc.Detail, lc.State == "DONE", 0, 0)
 	// 结算：按实际用量退预留差额（占位扣减的对称操作，§5 数据流）
 	if s.cost != nil {
@@ -195,7 +195,7 @@ func (s *Server) handleLifecycle(ev *rwv1.Event, lc *rwv1.TaskLifecycleEvent) {
 	}
 }
 
-func (s *Server) insertAudit(ev *rwv1.Event, typ, target, summary string, ok bool, tin, tout int64) {
+func (s *Server) insertAudit(ev *deskv1.Event, typ, target, summary string, ok bool, tin, tout int64) {
 	if len(summary) > 200 {
 		summary = summary[:200] // §6.1：摘要 ≤200 字符，不落敏感内容
 	}

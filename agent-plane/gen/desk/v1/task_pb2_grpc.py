@@ -2,7 +2,7 @@
 """Client and server classes corresponding to protobuf-defined services."""
 import grpc
 
-from rw.v1 import task_pb2 as rw_dot_v1_dot_task__pb2
+from desk.v1 import task_pb2 as desk_dot_v1_dot_task__pb2
 
 
 class TaskServiceStub(object):
@@ -17,19 +17,19 @@ class TaskServiceStub(object):
             channel: A grpc.Channel.
         """
         self.SubmitTask = channel.unary_unary(
-                '/rw.v1.TaskService/SubmitTask',
-                request_serializer=rw_dot_v1_dot_task__pb2.SubmitTaskRequest.SerializeToString,
-                response_deserializer=rw_dot_v1_dot_task__pb2.TaskStatus.FromString,
+                '/desk.v1.TaskService/SubmitTask',
+                request_serializer=desk_dot_v1_dot_task__pb2.SubmitTaskRequest.SerializeToString,
+                response_deserializer=desk_dot_v1_dot_task__pb2.TaskStatus.FromString,
                 _registered_method=True)
         self.GetTask = channel.unary_unary(
-                '/rw.v1.TaskService/GetTask',
-                request_serializer=rw_dot_v1_dot_task__pb2.GetTaskRequest.SerializeToString,
-                response_deserializer=rw_dot_v1_dot_task__pb2.TaskStatus.FromString,
+                '/desk.v1.TaskService/GetTask',
+                request_serializer=desk_dot_v1_dot_task__pb2.GetTaskRequest.SerializeToString,
+                response_deserializer=desk_dot_v1_dot_task__pb2.TaskStatus.FromString,
                 _registered_method=True)
         self.CancelTask = channel.unary_unary(
-                '/rw.v1.TaskService/CancelTask',
-                request_serializer=rw_dot_v1_dot_task__pb2.CancelTaskRequest.SerializeToString,
-                response_deserializer=rw_dot_v1_dot_task__pb2.TaskStatus.FromString,
+                '/desk.v1.TaskService/CancelTask',
+                request_serializer=desk_dot_v1_dot_task__pb2.CancelTaskRequest.SerializeToString,
+                response_deserializer=desk_dot_v1_dot_task__pb2.TaskStatus.FromString,
                 _registered_method=True)
 
 
@@ -64,24 +64,24 @@ def add_TaskServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'SubmitTask': grpc.unary_unary_rpc_method_handler(
                     servicer.SubmitTask,
-                    request_deserializer=rw_dot_v1_dot_task__pb2.SubmitTaskRequest.FromString,
-                    response_serializer=rw_dot_v1_dot_task__pb2.TaskStatus.SerializeToString,
+                    request_deserializer=desk_dot_v1_dot_task__pb2.SubmitTaskRequest.FromString,
+                    response_serializer=desk_dot_v1_dot_task__pb2.TaskStatus.SerializeToString,
             ),
             'GetTask': grpc.unary_unary_rpc_method_handler(
                     servicer.GetTask,
-                    request_deserializer=rw_dot_v1_dot_task__pb2.GetTaskRequest.FromString,
-                    response_serializer=rw_dot_v1_dot_task__pb2.TaskStatus.SerializeToString,
+                    request_deserializer=desk_dot_v1_dot_task__pb2.GetTaskRequest.FromString,
+                    response_serializer=desk_dot_v1_dot_task__pb2.TaskStatus.SerializeToString,
             ),
             'CancelTask': grpc.unary_unary_rpc_method_handler(
                     servicer.CancelTask,
-                    request_deserializer=rw_dot_v1_dot_task__pb2.CancelTaskRequest.FromString,
-                    response_serializer=rw_dot_v1_dot_task__pb2.TaskStatus.SerializeToString,
+                    request_deserializer=desk_dot_v1_dot_task__pb2.CancelTaskRequest.FromString,
+                    response_serializer=desk_dot_v1_dot_task__pb2.TaskStatus.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'rw.v1.TaskService', rpc_method_handlers)
+            'desk.v1.TaskService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('rw.v1.TaskService', rpc_method_handlers)
+    server.add_registered_method_handlers('desk.v1.TaskService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
@@ -104,9 +104,9 @@ class TaskService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/rw.v1.TaskService/SubmitTask',
-            rw_dot_v1_dot_task__pb2.SubmitTaskRequest.SerializeToString,
-            rw_dot_v1_dot_task__pb2.TaskStatus.FromString,
+            '/desk.v1.TaskService/SubmitTask',
+            desk_dot_v1_dot_task__pb2.SubmitTaskRequest.SerializeToString,
+            desk_dot_v1_dot_task__pb2.TaskStatus.FromString,
             options,
             channel_credentials,
             insecure,
@@ -131,9 +131,9 @@ class TaskService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/rw.v1.TaskService/GetTask',
-            rw_dot_v1_dot_task__pb2.GetTaskRequest.SerializeToString,
-            rw_dot_v1_dot_task__pb2.TaskStatus.FromString,
+            '/desk.v1.TaskService/GetTask',
+            desk_dot_v1_dot_task__pb2.GetTaskRequest.SerializeToString,
+            desk_dot_v1_dot_task__pb2.TaskStatus.FromString,
             options,
             channel_credentials,
             insecure,
@@ -158,9 +158,9 @@ class TaskService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/rw.v1.TaskService/CancelTask',
-            rw_dot_v1_dot_task__pb2.CancelTaskRequest.SerializeToString,
-            rw_dot_v1_dot_task__pb2.TaskStatus.FromString,
+            '/desk.v1.TaskService/CancelTask',
+            desk_dot_v1_dot_task__pb2.CancelTaskRequest.SerializeToString,
+            desk_dot_v1_dot_task__pb2.TaskStatus.FromString,
             options,
             channel_credentials,
             insecure,

@@ -1,6 +1,6 @@
 """契约冒烟测试：生成的 gRPC 桩代码可导入、关键消息字段与冻结契约一致（技术设计 §4）。"""
 
-from rw.v1 import audit_pb2, event_pb2, task_pb2
+from desk.v1 import audit_pb2, event_pb2, task_pb2
 
 
 def test_task_request_frozen_fields():

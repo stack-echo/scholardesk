@@ -28,7 +28,7 @@ import urllib.request
 GATEWAY = os.environ.get("RW_HTTP_ADDR", "http://127.0.0.1:8080")
 DB = os.environ.get("RW_DB", "data/rw.db")
 API_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
-SECRET = os.environ.get("RW_JWT_SECRET", "")
+SECRET = os.environ.get("DESK_JWT_SECRET", "")
 TASKS = "evals/criteria/contrast_tasks.jsonl"
 MODEL = "deepseek-chat"
 BARE_MAX_CHARS = (
@@ -37,7 +37,7 @@ BARE_MAX_CHARS = (
 
 if not API_KEY or not SECRET:
     sys.exit(
-        "需要 DEEPSEEK_API_KEY 和 RW_JWT_SECRET（set -a && source .env && set +a）"
+        "需要 DEEPSEEK_API_KEY 和 DESK_JWT_SECRET（set -a && source .env && set +a）"
     )
 
 BARE_SYSTEM = """你是科研问答助手。用户会给你一篇论文的完整正文和问题。

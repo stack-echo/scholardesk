@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from rw.v1 import task_pb2
+from desk.v1 import task_pb2
 
 from tracelib import extract_from_text, normalize, numbers_equal, scan_dir
 from worker import EventSink, run_trace_scan

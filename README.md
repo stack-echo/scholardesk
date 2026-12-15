@@ -54,11 +54,11 @@ AI 编造、记忆整理即丢失。它把这些教训转化为平台默认值�
 （watchdog 闭环 → 溯源扫描 → 归属判断 → 报告渲染 → 文献 QA → 引用核验 → 跨会话记忆 → 治理收尾）：
 
 ```bash
-RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py        # 全程约 4 分钟
-RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py --no-watchdog   # 跳过 live 解析
-RW_TOKEN=$TOKEN python3 scripts/trace_query.py 86.57        # 溯源索引 CLI 检索
-RW_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
-RW_TOKEN=$TOKEN python3 scripts/load_test.py                    # 负载测试（gateway + agent 两阶段）
+DESK_TOKEN=$TOKEN python3 scripts/e2e_demo.py        # 全程约 4 分钟
+DESK_TOKEN=$TOKEN python3 scripts/e2e_demo.py --no-watchdog   # 跳过 live 解析
+DESK_TOKEN=$TOKEN python3 scripts/trace_query.py 86.57        # 溯源索引 CLI 检索
+DESK_TOKEN=$TOKEN python3 scripts/soak_stability.py --minutes 30  # 稳定性 soak
+DESK_TOKEN=$TOKEN python3 scripts/load_test.py                    # 负载测试（gateway + agent 两阶段）
 ```
 
 负载基线（单机，600 次/端点 × 并发 20）：任务提交 3,312 QPS（P95 33.9ms）、
@@ -103,7 +103,7 @@ L2 永不进任何工具；未定级默认 L1。接入层在调用前强制校�
 ## 快速开始
 
 ```bash
-# 前置：Go 1.24 / uv / Redis / buf；cp .env.example .env 并填密钥（RW_JWT_SECRET 等）
+# 前置：Go 1.24 / uv / Redis / buf；cp .env.example .env 并填密钥（DESK_JWT_SECRET 等）
 redis-server --daemonize yes
 cd control-plane && go build -o bin/control-plane ./cmd/control-plane && cd ..
 set -a && source .env && set +a && control-plane/bin/control-plane -config config.yaml   # 终端 1

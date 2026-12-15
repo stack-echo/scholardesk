@@ -15,7 +15,7 @@ import (
 	"github.com/stack-echo/scholardesk/control-plane/internal/authn"
 	"github.com/stack-echo/scholardesk/control-plane/internal/store"
 
-	rwv1 "github.com/stack-echo/scholardesk/control-plane/gen/rw/v1"
+	deskv1 "github.com/stack-echo/scholardesk/control-plane/gen/desk/v1"
 )
 
 var testSecret = strings.Repeat("s", 32)
@@ -23,7 +23,7 @@ var testSecret = strings.Repeat("s", 32)
 // 起内存 gRPC 服务（bufconn），返回客户端连接工厂。
 func dialer(t *testing.T) (*store.DB, func(context.Context, string) (net.Conn, error)) {
 	t.Helper()
-	db, err := store.Open(t.TempDir() + "/rw.db")
+	db, err := store.Open(t.TempDir() + "/desk.db")
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -31,7 +31,7 @@ func dialer(t *testing.T) (*store.DB, func(context.Context, string) (net.Conn, e
 
 	lis := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer(grpc.StreamInterceptor(AgentOnlyInterceptor(testSecret)))
-	rwv1.RegisterEventServiceServer(srv, New(db, nil))
+	deskv1.RegisterEventServiceServer(srv, New(db, nil))
 	go srv.Serve(lis)
 	t.Cleanup(srv.Stop)
 	return db, func(ctx context.Context, _ string) (net.Conn, error) {
@@ -58,14 +58,14 @@ func TestPushEventsFullChain(t *testing.T) {
 	defer conn.Close()
 
 	// 无 token → Unauthenticated（gRPC 侧判据②机制）
-	if _, err := rwv1.NewEventServiceClient(conn).PushEvents(context.Background()); err == nil {
+	if _, err := deskv1.NewEventServiceClient(conn).PushEvents(context.Background()); err == nil {
 		// 流建立本身可能不报错，真正校验在 Recv/SendAndClose；跳过该断言，用下面的带权限路径覆盖
 		_ = err
 	}
 
 	ctx := metadata.AppendToOutgoingContext(context.Background(),
 		"authorization", "Bearer "+agentToken(t, authn.RoleAgent))
-	stream, err := rwv1.NewEventServiceClient(conn).PushEvents(ctx)
+	stream, err := deskv1.NewEventServiceClient(conn).PushEvents(ctx)
 	if err != nil {
 		t.Fatalf("push events: %v", err)
 	}
@@ -73,11 +73,11 @@ func TestPushEventsFullChain(t *testing.T) {
 	if err := db.InsertTask(&store.Task{TaskID: "t-e2e", Scene: "lit-workflow", Action: "search", ArgsJSON: "{}"}); err != nil {
 		t.Fatalf("insert task: %v", err)
 	}
-	events := []*rwv1.Event{
-		{EventId: "e1", TaskId: "t-e2e", TraceId: "tr1", At: 1, Payload: &rwv1.Event_ToolCall{
-			ToolCall: &rwv1.ToolCallEvent{ToolName: "arxiv-mcp", InputSummary: "search_papers", DurationMs: 100, Success: true}}},
-		{EventId: "e2", TaskId: "t-e2e", TraceId: "tr1", At: 2, Payload: &rwv1.Event_Lifecycle{
-			Lifecycle: &rwv1.TaskLifecycleEvent{State: "DONE", Detail: "3 papers",
+	events := []*deskv1.Event{
+		{EventId: "e1", TaskId: "t-e2e", TraceId: "tr1", At: 1, Payload: &deskv1.Event_ToolCall{
+			ToolCall: &deskv1.ToolCallEvent{ToolName: "arxiv-mcp", InputSummary: "search_papers", DurationMs: 100, Success: true}}},
+		{EventId: "e2", TaskId: "t-e2e", TraceId: "tr1", At: 2, Payload: &deskv1.Event_Lifecycle{
+			Lifecycle: &deskv1.TaskLifecycleEvent{State: "DONE", Detail: "3 papers",
 				ResultJson: `{"papers":[{"arxiv_id":"2401.00001","title":"Graph RAG","authors":"X","path":"workspace/papers/2401.00001.pdf"}]}`}}},
 	}
 	for _, ev := range events {
@@ -113,11 +113,11 @@ func TestAgentOnlyInterceptorRejectsAdmin(t *testing.T) {
 	// admin 角色（治理面身份）不许调 EventService——两面隔离是双向的
 	ctx := metadata.AppendToOutgoingContext(context.Background(),
 		"authorization", "Bearer "+agentToken(t, authn.RoleAdmin))
-	stream, err := rwv1.NewEventServiceClient(conn).PushEvents(ctx)
+	stream, err := deskv1.NewEventServiceClient(conn).PushEvents(ctx)
 	if err != nil {
 		t.Fatalf("push: %v", err)
 	}
-	_ = stream.Send(&rwv1.Event{EventId: "e1", TaskId: "t", TraceId: "tr"})
+	_ = stream.Send(&deskv1.Event{EventId: "e1", TaskId: "t", TraceId: "tr"})
 	if _, err := stream.CloseAndRecv(); err == nil {
 		t.Fatal("admin token must be rejected by EventService")
 	}
@@ -137,13 +137,13 @@ func TestTraceEntriesIngestion(t *testing.T) {
 	}
 	ctx := metadata.AppendToOutgoingContext(context.Background(),
 		"authorization", "Bearer "+agentToken(t, authn.RoleAgent))
-	stream, err := rwv1.NewEventServiceClient(conn).PushEvents(ctx)
+	stream, err := deskv1.NewEventServiceClient(conn).PushEvents(ctx)
 	if err != nil {
 		t.Fatalf("push events: %v", err)
 	}
-	if err := stream.Send(&rwv1.Event{EventId: "e1", TaskId: "t-trace", TraceId: "tr1", At: 1,
-		Payload: &rwv1.Event_Lifecycle{
-			Lifecycle: &rwv1.TaskLifecycleEvent{State: "DONE", Detail: "1 entry",
+	if err := stream.Send(&deskv1.Event{EventId: "e1", TaskId: "t-trace", TraceId: "tr1", At: 1,
+		Payload: &deskv1.Event_Lifecycle{
+			Lifecycle: &deskv1.TaskLifecycleEvent{State: "DONE", Detail: "1 entry",
 				ResultJson: `{"entries":[{"run_id":"r1","file_path":"exp/a.log","line_no":7,"value_text":"0.412","value_real":0.412,"context":"loss=0.412"}]}`}}}); err != nil {
 		t.Fatalf("send: %v", err)
 	}

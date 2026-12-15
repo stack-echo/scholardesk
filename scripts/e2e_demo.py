@@ -17,9 +17,9 @@
 
 用法：
   # 先起全栈（redis-server、控制面、worker；阶段 1 需 mineru 引擎就绪）
-  TOKEN=$(/tmp/rwcp token -config config.yaml -role=admin -sub=demo)
-  RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py
-  RW_TOKEN=$TOKEN python3 scripts/e2e_demo.py --no-watchdog   # 跳过 live 解析阶段
+  TOKEN=$(/tmp/deskcp token -config config.yaml -role=admin -sub=demo)
+  DESK_TOKEN=$TOKEN python3 scripts/e2e_demo.py
+  DESK_TOKEN=$TOKEN python3 scripts/e2e_demo.py --no-watchdog   # 跳过 live 解析阶段
 """
 
 import argparse
@@ -185,9 +185,9 @@ def main() -> int:
         "--no-watchdog", action="store_true", help="跳过阶段 1 的 live 解析"
     )
     args = ap.parse_args()
-    token = os.environ.get("RW_TOKEN") or ""
+    token = os.environ.get("DESK_TOKEN") or ""
     if not token:
-        raise SystemExit("需要 RW_TOKEN（admin）环境变量")
+        raise SystemExit("需要 DESK_TOKEN（admin）环境变量")
 
     step(0, "前置检查")
     http("GET", "/api/v1/audits?limit=1", token)  # 端点活着且 token 有效

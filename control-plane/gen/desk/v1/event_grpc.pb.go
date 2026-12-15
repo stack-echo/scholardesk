@@ -2,9 +2,9 @@
 // versions:
 // - protoc-gen-go-grpc v1.5.1
 // - protoc             (unknown)
-// source: rw/v1/event.proto
+// source: desk/v1/event.proto
 
-package rwv1
+package deskv1
 
 import (
 	context "context"
@@ -19,8 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	EventService_PushEvents_FullMethodName  = "/rw.v1.EventService/PushEvents"
-	EventService_WatchEvents_FullMethodName = "/rw.v1.EventService/WatchEvents"
+	EventService_PushEvents_FullMethodName  = "/desk.v1.EventService/PushEvents"
+	EventService_WatchEvents_FullMethodName = "/desk.v1.EventService/WatchEvents"
 )
 
 // EventServiceClient is the client API for EventService service.
@@ -146,7 +146,7 @@ type EventService_WatchEventsServer = grpc.ServerStreamingServer[Event]
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var EventService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "rw.v1.EventService",
+	ServiceName: "desk.v1.EventService",
 	HandlerType: (*EventServiceServer)(nil),
 	Methods:     []grpc.MethodDesc{},
 	Streams: []grpc.StreamDesc{
@@ -161,5 +161,5 @@ var EventService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
-	Metadata: "rw/v1/event.proto",
+	Metadata: "desk/v1/event.proto",
 }
