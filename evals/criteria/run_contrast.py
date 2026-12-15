@@ -25,8 +25,8 @@ import time
 import urllib.error
 import urllib.request
 
-GATEWAY = os.environ.get("RW_HTTP_ADDR", "http://127.0.0.1:8080")
-DB = os.environ.get("RW_DB", "data/rw.db")
+GATEWAY = os.environ.get("DESK_HTTP_ADDR", "http://127.0.0.1:8080")
+DB = os.environ.get("DESK_DB", "data/desk.db")
 API_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
 SECRET = os.environ.get("DESK_JWT_SECRET", "")
 TASKS = "evals/criteria/contrast_tasks.jsonl"

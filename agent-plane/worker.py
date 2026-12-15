@@ -1340,10 +1340,10 @@ async def main() -> None:
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
     )
     # OTel：JSONL 导出（§9 初期形态）；span 与控制面同 trace
-    init_tracer(os.environ.get("RW_TRACE_PATH", "../data/traces-ap.jsonl"))
+    init_tracer(os.environ.get("DESK_TRACE_PATH", "../data/traces-ap.jsonl"))
 
     redis_addr = os.environ.get("REDIS_ADDR", "127.0.0.1:6379")
-    grpc_addr = os.environ.get("RW_GRPC_ADDR", "127.0.0.1:50051")
+    grpc_addr = os.environ.get("DESK_GRPC_ADDR", "127.0.0.1:50051")
     secret = os.environ["DESK_JWT_SECRET"]
     token = make_agent_token(secret)
 

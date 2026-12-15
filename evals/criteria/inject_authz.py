@@ -21,8 +21,8 @@ import time
 import urllib.error
 import urllib.request
 
-GATEWAY = os.environ.get("RW_HTTP_ADDR", "http://127.0.0.1:8080")
-DB = os.environ.get("RW_DB", "data/rw.db")
+GATEWAY = os.environ.get("DESK_HTTP_ADDR", "http://127.0.0.1:8080")
+DB = os.environ.get("DESK_DB", "data/desk.db")
 SECRET = os.environ.get("DESK_JWT_SECRET", "")
 if not SECRET:
     sys.exit("DESK_JWT_SECRET 未设置（set -a && source .env && set +a）")

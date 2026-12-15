@@ -24,8 +24,8 @@ import time
 import base64
 import urllib.request
 
-GATEWAY = os.environ.get("RW_HTTP_ADDR", "http://127.0.0.1:8080")
-DB = os.environ.get("RW_DB", "data/rw.db")
+GATEWAY = os.environ.get("DESK_HTTP_ADDR", "http://127.0.0.1:8080")
+DB = os.environ.get("DESK_DB", "data/desk.db")
 LOGS = os.environ.get("TRACE_BENCH_LOGS", "workspace/f4-bench/logs")
 ITEMS = os.path.join(os.path.dirname(__file__), "trace_bench_items.jsonl")
 RUN_ID = "trace-bench-v1"

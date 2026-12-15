@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-DB = os.environ.get("RW_DB", "data/rw.db")
+DB = os.environ.get("DESK_DB", "data/desk.db")
 WATCH_DIR = Path("workspace/exp")
 PREFIX = f"inj{int(time.time())}-"
 EXPECTED = 46

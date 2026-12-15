@@ -151,7 +151,6 @@ research-workbench/
 ├── control-plane/       # Go 控制面（go.mod）
 ├── agent-plane/         # Python 智能体面（pyproject.toml）
 ├── proto/               # gRPC 契约（两面的唯一接口定义处）
-├── scene-packs/         # 场景包
 ├── evals/               # 评测脚本与基准数据
 ├── docs/
 │   ├── adr/             # 架构决策记录

@@ -1,4 +1,4 @@
-// Package config 加载 config.yaml + 环境变量（层级：默认值 < 文件 < RW_* 环境变量）。
+// Package config 加载 config.yaml + 环境变量（层级：默认值 < 文件 < DESK_* 环境变量）。
 // 密钥只走环境变量，永不进配置文件（技术设计 §8）。
 package config
 

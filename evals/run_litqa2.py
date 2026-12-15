@@ -29,8 +29,8 @@ from pathlib import Path
 
 N_SAMPLE = 12
 SEED = 42
-GATEWAY = os.environ.get("RW_HTTP_ADDR", "http://127.0.0.1:8080")
-DB = os.environ.get("RW_DB", "data/rw.db")
+GATEWAY = os.environ.get("DESK_HTTP_ADDR", "http://127.0.0.1:8080")
+DB = os.environ.get("DESK_DB", "data/desk.db")
 PAPERS = Path("workspace/papers")
 CACHE = Path("evals/litqa2/judge.jsonl")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "qwen-max")
