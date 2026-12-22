@@ -171,11 +171,12 @@ def test_bib_dropped_triggers_cite_verify(env, tmp_path, monkeypatch):
 
     async def fake_core(path, hub_, sink):
         return {
-            "total": 3,
+            "total": 4,
             "verified": 2,
             "mismatch": 1,
             "fabricated": 0,
             "unparseable": 0,
+            "unverified": 1,
             "report": "/tmp/r.md",
             "verdicts": [],
         }
@@ -187,6 +188,7 @@ def test_bib_dropped_triggers_cite_verify(env, tmp_path, monkeypatch):
         result = json.loads(await run_sync_file_changed(make_task(str(bib)), hub, sink))
         assert result["action"] == "cite_verified"
         assert result["verified"] == 2 and result["mismatch"] == 1
+        assert result["unverified"] == 1
         kinds = [e.WhichOneof("payload") for e in sink.events]
         assert "progress" in kinds
 

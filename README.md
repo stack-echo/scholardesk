@@ -107,7 +107,7 @@ L2 永不进任何工具；未定级默认 L1。接入层在调用前强制校�
 redis-server --daemonize yes
 cd control-plane && go build -o bin/control-plane ./cmd/control-plane && cd ..
 set -a && source .env && set +a && control-plane/bin/control-plane -config config.yaml   # 终端 1
-cd agent-plane && PYTHONPATH=gen:. uv run python worker.py                                # 终端 2
+set -a && source .env && set +a && cd agent-plane && PYTHONPATH=gen:. uv run python worker.py  # 终端 2
 
 # 签发 admin token，提交一个文献检索任务
 TOKEN=$(control-plane/bin/control-plane token -config config.yaml -role=admin -sub=me)
@@ -129,11 +129,21 @@ localStorage 注入 admin token）——面板自己抓出过 3 个生产 bug。
 | F3 文献 QA | ✅ | BM25 检索 → LLM 作答 → 出处确定性核验，无证据拒答 |
 | F4 数字溯源 | ✅ | 日志扫描 → 阶梯归属（紧容差→放宽→派生族）→ 置信分层报告；judge 缓存 |
 | F5 画图 | ✅ | PaperBanana 文生图（架构图），L0 脱敏纪律 |
-| F6 引用核验 | ✅ | 存在性核验（CrossRef/arXiv/OpenAlex 三源，零 LLM）+ claim-引用匹配（judge 判支撑度，证据原句可核验）+ 扩库（cite/expand：bib → arXiv 源解析 → 下载解析入库，幂等批处理） |
+| F6 引用核验 | ✅ | 书目核验（CrossRef、arXiv、OpenAlex，可选 Google Scholar 补查）+ 论断匹配（核对证据原句）+ 扩库（cite/expand 批量下载解析开放论文） |
 | F7 写作 | 已砍 | ADR-005：槽位由 F10 记忆治理取代 |
 | F8 自动同步 | ✅ | watchdog → 解析 → 索引闭环，丢文件即触发 |
 | F10 记忆治理 | ✅ | 重复/过期/漂移确定性检测 → diff 提案 → HITL 批准执行（信息保留率 100% 的 bench） |
 | 只读面板 | ✅ | 审计 / 成本 / 溯源三个只读端点 |
+
+### 引用核验与 Google Scholar
+
+`cite/verify` 和监听目录中的 `.tex`、`.bib` 变更共用书目核验流程。优先按 DOI 或 arXiv ID 直查，需要按题名核验时先查 CrossRef 和 OpenAlex。
+
+- **自动补查**。在仓库根目录的 `.env` 中设置 `SERPAPI_API_KEY` 并按上面的命令重启 worker。常规书目检索未能确认文献时，worker 通过 [SerpApi](https://serpapi.com/google-scholar-api) 查询 Google Scholar。只发送公开题名，取前 5 条，排除纯引用记录。新查询会使用服务商配额，命中本地缓存时不重复请求。
+- **手动复核**。未配置密钥时跳过自动补查。有题名的存疑条目在 Markdown 报告中提供 Google Scholar 检索链接。报告位于 `workspace/reports/`。
+- **判定结果**。返回值中的 `source` 记录命中来源，`evidence_id` 可为 DOI、arXiv ID 或文献链接。检索不完整且没有足够证据，或仅题名相似、缺乏必要印证时，计入 `unverified`（未核验）。`fabricated`（疑似编造）仍需人工核实。
+
+`cite/match` 只使用本地论文全文。模型返回的引文须能在同一个检索片段中定位，才能作为证据。Google Scholar 的摘要不参与论断判定。`cite/expand` 继续按开放获取来源扩库，不会消耗 SerpApi 配额。见[试用记录](docs/competitive/trial-google-scholar.md)。
 
 ## 仓库结构
 

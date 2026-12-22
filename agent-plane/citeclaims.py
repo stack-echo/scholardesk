@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +21,7 @@ _CITE_RE = re.compile(r"\\cite\w*(?:\[[^\]]*\])*\{([^}]*)\}")
 _LATEX_CMD_RE = re.compile(r"\\[a-zA-Z]+\*?(?:\[[^\]]*\])?(?:\{([^}]*)\})?")
 
 VERDICTS = ("supported", "weak", "unrelated", "contradicted")
+EVIDENCE_CHARS = 800
 
 VERDICT_LABEL = {
     "supported": "支撑",
@@ -28,6 +30,7 @@ VERDICT_LABEL = {
     "contradicted": "相反",
     "not_in_library": "未核验（不在库）",
     "key_unresolved": "未核验（key 未解析）",
+    "unverified": "未核验（证据不足）",
 }
 
 
@@ -41,7 +44,7 @@ class Claim:
 @dataclass
 class ClaimVerdict:
     claim: Claim
-    status: str  # VERDICTS + not_in_library + key_unresolved
+    status: str  # VERDICTS + not_in_library + key_unresolved + unverified
     paper: str = ""  # 库内匹配到的论文（文件名 stem）
     confidence: float = 0.0
     evidence: str = ""  # judge 引用的证据句（可核验锚点）
@@ -160,14 +163,14 @@ def match_library(
 CITE_JUDGE_SYSTEM = """你是引用匹配裁判。给定一句论文草稿中的论断（其中引用了某篇文献）和从该被引文献中检索到的证据片段，判断被引文献是否支撑该论断。
 verdict 四档：supported（证据直接支撑论断）/ weak（相关但不直接支撑，或只支撑弱化版本）/ unrelated（证据与论断无关）/ contradicted（证据与论断相反）。
 只依据给定证据判断，不要编造证据中不存在的内容。证据不足或检索片段明显跑偏时给 weak 或 unrelated，不要强行 supported。
-只输出 JSON：{"verdict": "...", "confidence": <0-1>, "evidence": "<证据原文中支撑你判断的一句，≤80 字>"}。"""
+只输出 JSON：{"verdict": "...", "confidence": <0-1>, "evidence": "<逐字摘录一个证据片段中的连续原文，保留原语言，禁止改写或拼接>"}。"""
 
 
 def build_judge_messages(sentence: str, chunks: list) -> list[dict]:
     ev = "\n\n".join(
         f"--- 证据{i + 1}"
         + (f" [p.{c.chunk.page}]" if c.chunk.page else "")
-        + f" ---\n{c.chunk.text[:800]}"
+        + f" ---\n{c.chunk.text[:EVIDENCE_CHARS]}"
         for i, c in enumerate(chunks)
     )
     return [
@@ -178,21 +181,39 @@ def build_judge_messages(sentence: str, chunks: list) -> list[dict]:
 
 def parse_judge_verdict(text: str) -> dict | None:
     """judge 输出解析：JSON 提取 + verdict 白名单 + 置信下限 0.5（#33 修复L 同款纪律）。"""
-    m = re.search(r"\{[^{}]*\}", text, re.DOTALL)
-    if not m:
+    start = text.find("{")
+    if start < 0:
         return None
-    import json
-
     try:
-        d = json.loads(m.group(0))
+        # 兼容 Markdown 代码块和含 LaTeX 花括号的原文。
+        d, _ = json.JSONDecoder().raw_decode(text, start)
     except json.JSONDecodeError:
         return None
     if d.get("verdict") not in VERDICTS:
         return None
-    conf = float(d.get("confidence", 0))
+    try:
+        conf = float(d.get("confidence"))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not 0 <= conf <= 1 or isinstance(d["confidence"], bool):
+        return None
     if conf < 0.5:
         return {**d, "verdict": "weak", "low_confidence": True}
     return d
+
+
+def check_judge_evidence(text: str, chunks: list) -> dict | None:
+    """仅接受能在发给模型的单个片段内定位的原文。新响应与缓存共用此检查。"""
+    parsed = parse_judge_verdict(text)
+    if not parsed or not isinstance(parsed.get("evidence"), str):
+        return None
+    quote = " ".join(parsed["evidence"].split())
+    if not quote:
+        return None
+    for hit in chunks:
+        if quote in " ".join(hit.chunk.text[:EVIDENCE_CHARS].split()):
+            return {**parsed, "evidence": quote, "page": hit.chunk.page}
+    return None
 
 
 # ---- 报告渲染（确定性） ----
@@ -212,8 +233,8 @@ def render_match_report(verdicts: list[ClaimVerdict], draft: str, ts: str) -> st
         f"- 论断句总数：{len(verdicts)}",
         f"- {summary}",
         (
-            "- 判定口径：库内匹配（arXiv id 直配/标题相似度）确定性；支撑度由 judge"
-            "（异家强模型通道）判定并引用证据原句；不在库/解析失败标未核验不硬判"
+            "- 按 arXiv ID 或标题匹配库内论文。模型判断支撑度，程序核对引文原句。"
+            "证据缺失或无法在检索片段中定位时标未核验。"
         ),
         "",
         "| 行 | 论断句 | 引用 | 判定 | 证据 |",
@@ -222,7 +243,9 @@ def render_match_report(verdicts: list[ClaimVerdict], draft: str, ts: str) -> st
     for v in verdicts:
         label = VERDICT_LABEL.get(v.status, v.status)
         sent = v.claim.sentence[:45].replace("|", "\\|")
-        ev = v.evidence[:45].replace("|", "\\|") if v.evidence else "—"
+        ev = (v.evidence or "、".join(v.notes) or "—").replace("|", "\\|")
+        if v.pages and v.pages[0] is not None:
+            ev = f"p.{v.pages[0]} {ev}"
         paper = f"`{v.paper}`" if v.paper else "—"
         lines.append(f"| {v.claim.line_no} | {sent}… | {paper} | {label} | {ev} |")
     return "\n".join(lines) + "\n"

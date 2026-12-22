@@ -125,3 +125,81 @@ def test_library_headings_skips_pseudocode(tmp_path):
     h = citeclaims.library_headings(papers)
     assert h["2103.00020"].startswith("Learning Transferable")
     assert h["codeonly"] == ""
+
+
+def test_judge_evidence_must_be_in_one_shown_chunk():
+    import json
+
+    from retriever import Chunk, ScoredChunk
+
+    hits = [
+        ScoredChunk(Chunk("We encode\n graphs.", "p", 3), 0.9),
+        ScoredChunk(Chunk("Other data. See x_{i}.", "p", 4), 0.8),
+    ]
+
+    def check(quote, confidence=0.8):
+        answer = json.dumps(
+            {"verdict": "supported", "confidence": confidence, "evidence": quote}
+        )
+        return citeclaims.check_judge_evidence(answer, hits)
+
+    assert check("We encode graphs.")["page"] == 3
+    assert check("See x_{i}.")["page"] == 4
+    assert check("Other data.", 0.2)["verdict"] == "weak"
+    assert check("graphs. Other data.") is None
+    assert check("Different evidence.") is None
+    assert check(" ") is None
+    assert check(None) is None
+    for invalid in ("nan", -1, 2, None, "oops", True):
+        assert check("We encode graphs.", invalid) is None
+
+
+def test_match_checks_new_and_cached_evidence(tmp_path, monkeypatch):
+    import asyncio
+    import json
+    from unittest.mock import AsyncMock
+
+    from desk.v1 import task_pb2
+
+    import worker
+    from integrations import CallResult
+
+    monkeypatch.setattr(worker, "__file__", str(tmp_path / "agent-plane" / "worker.py"))
+    papers = tmp_path / "workspace" / "papers"
+    papers.mkdir(parents=True)
+    monkeypatch.setattr(worker, "WORKSPACE_PAPERS", papers)
+    (papers / "p.md").write_text(
+        "# Learning from graphs\n\n<!-- page 7 of 9 -->\nWe encode graphs directly."
+    )
+    (tmp_path / "refs.bib").write_text("@article{g, title={Learning from graphs}}")
+    path = tmp_path / "main.tex"
+    path.write_text(
+        r"We encode graphs directly \cite{g}."
+        "\n"
+        r"Completely unrelated keywords \cite{g}."
+    )
+    task = task_pb2.TaskRequest(scene="cite", action="match", args={"path": str(path)})
+    sink = worker.EventSink("t", "tr")
+    hub = AsyncMock()
+    fake = '{"verdict":"supported","confidence":0.9,"evidence":"Invented text."}'
+    real = '{"verdict":"supported","confidence":0.9,"evidence":"We encode graphs directly."}'
+
+    def match():
+        return json.loads(asyncio.run(worker.run_cite_match(task, hub, sink)))
+
+    hub.invoke.return_value = CallResult(fake)
+    first = match()
+    assert first["unverified"] == 2 and first["judges"] == 1
+    report = Path(first["report"]).read_text()
+    assert "Invented text." not in report and "未检索到证据片段" in report
+    assert not list(worker._cite_cache_dir().glob("judge-*.txt"))
+
+    hub.invoke.return_value = CallResult(real)
+    second = match()
+    assert second["supported"] == second["unverified"] == 1
+    assert "p.7 We encode graphs directly." in Path(second["report"]).read_text()
+    assert match()["judges"] == 0
+    cached = next(worker._cite_cache_dir().glob("judge-*.txt"))
+    cached.write_text(fake)
+    assert match()["judges"] == 1
+    assert cached.read_text() == real
