@@ -10,7 +10,7 @@
   4. 溯源报告渲染：attributions → workspace/reports/trace-report-<ts>.md
      （确定性渲染，零 token）
   5. qa/ask：对库内论文做一次带出处的文献问答（judge 定案：deepseek 被测）
-  6. cite/verify：参考文献存在性核验（三源比对零 LLM；夹具 6 条覆盖
+  6. cite/verify：参考文献存在性核验（多源比对零 LLM；夹具 6 条覆盖
      实存/错配/疑似编造三档，含 arXiv id 抄错的真实案例形态）
   7. memory/write + recall：写一条结论，跨会话召回（索引从磁盘现建）
   8. 治理收尾：面板只读 API 拉审计/成本摘要，打印面板 URL——"治理不是口号，有数据"
@@ -246,7 +246,8 @@ def main() -> int:
     cv = result_of(wait_task(token, tid))
     print(
         f"{cv['total']} 条：实存 {cv['verified']} ｜ 信息错配 {cv['mismatch']}"
-        f"（错年份/arXiv id 抄错） ｜ 疑似编造 {cv['fabricated']} ✓"
+        f"（错年份/arXiv id 抄错） ｜ 疑似编造 {cv['fabricated']}"
+        f" ｜ 未核验 {cv.get('unverified', 0)} ｜ 解析不全 {cv['unparseable']}"
     )
     for v in cv["verdicts"]:
         if v["status"] != "verified":

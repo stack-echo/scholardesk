@@ -629,7 +629,7 @@ async def run_sync_file_changed(
             return out("skipped", reason=str(e))
         sink.progress(
             f"核验完成：{result['verified']} 实存 / {result['mismatch']} 错配"
-            f" / {result['fabricated']} 疑似编造",
+            f" / {result['fabricated']} 疑似编造 / {result['unverified']} 未核验",
             95,
         )
         return out(
@@ -638,6 +638,8 @@ async def run_sync_file_changed(
             verified=result["verified"],
             mismatch=result["mismatch"],
             fabricated=result["fabricated"],
+            unverified=result["unverified"],
+            unparseable=result["unparseable"],
             report=result["report"],
         )
     if suffix == ".pdf":
@@ -934,59 +936,97 @@ def _cite_cache_dir() -> Path:
     return d
 
 
-async def _cite_fetch(hub: IntegrationHub, sink: EventSink):
-    """fetch(kind, entry) -> (evidence_id, candidates)。缓存命中零网络。"""
-    import hashlib
-
+async def _cite_fetch(
+    hub: IntegrationHub, sink: EventSink, *, use_scholar: bool = True
+):
+    """缓存有效响应，区分请求失败和检索成功但零命中。"""
     import citeverify
 
     cache = _cite_cache_dir()
+    if use_scholar:
+        try:
+            scholar = hub.entry("google-scholar")
+        except IntegrationError:  # 兼容旧注册表和手工停用
+            use_scholar = False
+        else:
+            use_scholar = bool(os.environ.get(scholar["api_key_env"], "").strip())
 
-    async def _get(integration: str, path: str, params: dict | None) -> str:
+    async def lookup(name, path, params, parser, *, direct=False):
         key = hashlib.sha1(
-            f"{integration}|{path}|{json.dumps(params, sort_keys=True)}".encode()
+            f"{name}|{path}|{json.dumps(params, sort_keys=True)}".encode()
         ).hexdigest()[:16]
         hit = cache / f"{key}.txt"
+        is_scholar = name == "google-scholar"
+
         if hit.exists():
-            return hit.read_text(encoding="utf-8")
+            try:
+                return citeverify.parse_candidates(
+                    name, hit.read_text(encoding="utf-8"), parser, direct=direct
+                )
+            except (citeverify.LookupUnavailable, UnicodeDecodeError):
+                sink.progress(f"{name} 缓存损坏，重新查询", 0)
+
         await asyncio.sleep(CITE_RATE_LIMIT_SEC)
-        res = await hub.invoke(
-            integration, "get", {"path": path, "params": params}, sink, data_level="L0"
-        )
+        tool = "search" if is_scholar else "get"
+        args = params if is_scholar else {"path": path, "params": params}
+        try:
+            res = await hub.invoke(name, tool, args, sink, data_level="L0")
+        except IntegrationError as exc:
+            raise citeverify.LookupUnavailable(f"{name} 请求失败：{exc}") from exc
+        rows = citeverify.parse_candidates(name, res.text, parser, direct=direct)
         hit.write_text(res.text, encoding="utf-8")
-        return res.text
+        return rows
 
     async def fetch(kind: str, entry: citeverify.RefEntry):
         if kind == "doi":
-            evidence_id = entry.doi or ""
-            text = await _get("crossref", f"/works/{entry.doi}", None)
-            return evidence_id, citeverify.parse_crossref_work(text) if text else []
+            return entry.doi, await lookup(
+                "crossref",
+                f"/works/{entry.doi}",
+                None,
+                citeverify.parse_crossref_work,
+                direct=True,
+            )
         if kind == "arxiv":
-            evidence_id = entry.arxiv_id or ""
-            text = await _get("arxiv-api", "/api/query", {"id_list": entry.arxiv_id})
-            return evidence_id, citeverify.parse_arxiv_feed(text) if text else []
-        # 书目检索：CrossRef（DOI 世界）+ OpenAlex（NeurIPS/ICML/PMLR/arXiv）双源合并——
-        # 单源 CrossRef 对 ML 会议覆盖有死角（64 条真实文献 22 条假阳性实测）
+            return entry.arxiv_id, await lookup(
+                "arxiv-api",
+                "/api/query",
+                {"id_list": entry.arxiv_id},
+                citeverify.parse_arxiv_feed,
+                direct=True,
+            )
         q = entry.title + (" " + entry.authors[0] if entry.authors else "")
+        sources = [
+            (
+                "crossref",
+                "/works",
+                {"query.bibliographic": q, "rows": "5"},
+                citeverify.parse_crossref_items,
+            ),
+            (
+                "openalex",
+                "/works",
+                {"search": entry.title, "per-page": "5"},
+                citeverify.parse_openalex_items,
+            ),
+        ]
+        if use_scholar:
+            sources.append(("google-scholar", "search", {"q": entry.title}, json.loads))
         candidates = []
-        for name, path, params in (
-            ("crossref", "/works", {"query.bibliographic": q, "rows": "5"}),
-            ("openalex", "/works", {"search": entry.title, "per-page": "5"}),
-        ):
+        failures = []
+        for name, path, params, parser in sources:
+            if name == "google-scholar":
+                match = citeverify.best_biblio(entry, candidates)
+                if match and match.status == "verified":
+                    break  # 常规源已印证，省去一次计费请求
             try:
-                text = await _get(name, path, params)
-            except IntegrationError as e:
-                # 单源故障（429/网络）不炸整批：降级为单源核验并在 sink 留痕。
-                # 风险已知：OpenAlex 缺席时 ML 会议论文假阳性率回升（覆盖死角）。
-                sink.progress(f"警告：{name} 不可用（{e}），降级单源核验", 0)
-                continue
-            if text:
-                parser = (
-                    citeverify.parse_crossref_items
-                    if name == "crossref"
-                    else citeverify.parse_openalex_items
-                )
-                candidates.extend(parser(text))
+                candidates.extend(await lookup(name, path, params, parser))
+            except citeverify.LookupUnavailable as exc:
+                failures.append(str(exc))
+                sink.progress(f"引用检索告警：{exc}", 0)
+        if failures:
+            match = citeverify.best_biblio(entry, candidates)
+            if not match or match.status == "fabricated":
+                raise citeverify.LookupUnavailable("检索不完整，" + "、".join(failures))
         return "", candidates
 
     return fetch
@@ -1027,18 +1067,16 @@ async def _cite_verify_core(path: Path, hub: IntegrationHub, sink: EventSink) ->
     report_path.write_text(
         citeverify.render_report(verdicts, str(path.name), ts), encoding="utf-8"
     )
-    counts = {"verified": 0, "mismatch": 0, "fabricated": 0, "unparseable": 0}
-    for v in verdicts:
-        counts[v.status] += 1
     return {
         "total": len(verdicts),
-        **counts,
+        **citeverify.count_verdicts(verdicts),
         "report": str(report_path),
         "verdicts": [
             {
                 "key": v.entry.key,
                 "title": v.entry.title[:80],
                 "status": v.status,
+                "source": v.source,
                 "evidence_id": v.evidence_id,
                 "title_sim": v.title_sim,
                 "notes": v.notes,
@@ -1051,7 +1089,7 @@ async def _cite_verify_core(path: Path, hub: IntegrationHub, sink: EventSink) ->
 async def run_cite_verify(
     task: task_pb2.TaskRequest, hub: IntegrationHub, sink: EventSink
 ) -> str:
-    """解析参考文献 → CrossRef/arXiv 逐条核验 → 报告落盘。零 LLM。
+    """解析参考文献 → 逐条查库核验 → 报告落盘。零 LLM。
 
     args: path（.bib 文件，或含 thebibliography 的 .tex）。L1 纪律：草稿文件
     本身不出本地，出域的只有参考文献元数据（L0）——接入层强制。
@@ -1095,7 +1133,7 @@ async def run_cite_match(
     sink.progress(f"{len(claims)} 条论断 / {len(bib)} 条文献表", 25)
 
     repo = Path(__file__).parent.parent
-    papers_dir = repo / "workspace" / "papers"
+    papers_dir = WORKSPACE_PAPERS
     headings = citeclaims.library_headings(papers_dir)
     cache = _cite_cache_dir()
 
@@ -1119,14 +1157,24 @@ async def run_cite_match(
         retriever = BM25Retriever()
         retriever.index_file(papers_dir / f"{stem}.md")
         chunks = retriever.search(claim.sentence, k=k)
+        if not chunks:
+            verdicts.append(
+                citeclaims.ClaimVerdict(
+                    claim, "unverified", paper=stem, notes=["未检索到证据片段"]
+                )
+            )
+            continue
         messages = citeclaims.build_judge_messages(claim.sentence, chunks)
         ckey = hashlib.sha1(
             json.dumps(messages, ensure_ascii=False, sort_keys=True).encode()
         ).hexdigest()[:16]
         chit = cache / f"judge-{ckey}.txt"
+        parsed = None
         if chit.exists():
-            parsed = citeclaims.parse_judge_verdict(chit.read_text(encoding="utf-8"))
-        else:
+            parsed = citeclaims.check_judge_evidence(
+                chit.read_text(encoding="utf-8"), chunks
+            )
+        if parsed is None:
             res = await hub.invoke(
                 "deepseek",
                 "chat",
@@ -1135,15 +1183,16 @@ async def run_cite_match(
                 data_level="L0",  # 脱敏片段纪律见 citeclaims 模块 docstring
             )
             judges += 1
-            chit.write_text(res.text, encoding="utf-8")
-            parsed = citeclaims.parse_judge_verdict(res.text)
+            parsed = citeclaims.check_judge_evidence(res.text, chunks)
+            if parsed is not None:
+                chit.write_text(res.text, encoding="utf-8")
         if parsed is None:
             verdicts.append(
                 citeclaims.ClaimVerdict(
                     claim,
-                    "weak",
+                    "unverified",
                     paper=stem,
-                    notes=["judge 输出解析失败，按弱支撑收口"],
+                    notes=["模型输出无效或证据原句无法定位"],
                 )
             )
             continue
@@ -1154,7 +1203,7 @@ async def run_cite_match(
                 paper=stem,
                 confidence=float(parsed.get("confidence", 0)),
                 evidence=str(parsed.get("evidence", "")),
-                pages=[c.chunk.page for c in chunks],
+                pages=[parsed["page"]],
                 notes=["judge 低置信降级"] if parsed.get("low_confidence") else [],
             )
         )
@@ -1210,7 +1259,7 @@ async def run_cite_expand(
         raise RuntimeError(f"cite/expand: {path.name} 解析出 0 条参考文献")
     sink.progress(f"解析出 {len(entries)} 条，逐条解析 arXiv 源", 10)
 
-    fetch = await _cite_fetch(hub, sink)
+    fetch = await _cite_fetch(hub, sink, use_scholar=False)
     WORKSPACE_PAPERS.mkdir(parents=True, exist_ok=True)
     expanded: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
@@ -1218,7 +1267,7 @@ async def run_cite_expand(
     for i, entry in enumerate(entries):
         try:
             arxiv_id, why = await citeverify.resolve_oa_arxiv(entry, fetch)
-        except IntegrationError as e:
+        except (IntegrationError, citeverify.LookupUnavailable) as e:
             # 批处理语义：单条网络失败不该炸掉整批——记跳过继续，报告里可见
             skipped.append({"key": entry.key, "reason": f"解析源网络失败: {e}"})
             continue

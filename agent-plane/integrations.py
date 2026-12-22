@@ -10,6 +10,7 @@ invoke 固定四件事：数据分级校验（§14，越限拒绝并记审计）
 from __future__ import annotations
 
 import asyncio
+import http.client
 import json
 import os
 import shlex
@@ -18,6 +19,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode, urlsplit
 
 import yaml
 from opentelemetry import trace
@@ -215,6 +217,54 @@ class APIIntegration(Integration):
         return CallResult(text, usage)
 
 
+class GoogleScholarIntegration(Integration):
+    """SerpApi 的 Google Scholar 检索。密钥只在发请求时加入，不进入 Hub 参数。"""
+
+    async def health_check(self) -> bool:
+        return bool(os.environ.get(self.entry["api_key_env"], "").strip())
+
+    async def call(self, tool: str, args: dict[str, Any]) -> CallResult:
+        from citeverify import parse_google_scholar_items
+
+        if tool != "search":
+            raise IntegrationError(f"{self.name}: unsupported tool {tool!r}")
+        key = os.environ.get(self.entry["api_key_env"], "").strip()
+        if not key:
+            raise IntegrationError(f"{self.name}: 缺少 {self.entry['api_key_env']}")
+        # SerpApi 使用查询参数鉴权。避免 httpx 的 INFO 日志记录整个 URL，
+        # 禁止重定向及自动重试，防止密钥转发或重复消耗搜索配额。
+        endpoint = urlsplit(self.entry["base_url"])
+        params = {"engine": "google_scholar", "q": args["q"], "num": 5, "as_vis": 1}
+
+        def request() -> str:
+            conn = http.client.HTTPSConnection(
+                endpoint.netloc, timeout=float(self.entry.get("timeout_sec", 30))
+            )
+            try:
+                query = urlencode({**params, "api_key": key})
+                conn.request("GET", f"{endpoint.path}?{query}")
+                resp = conn.getresponse()
+                if resp.status != 200:
+                    raise IntegrationError(f"{self.name}: HTTP {resp.status}")
+                text = resp.read().decode("utf-8")
+                if key in text:
+                    raise IntegrationError(f"{self.name}: 响应包含密钥，已丢弃")
+                return text
+            except (http.client.HTTPException, OSError, UnicodeError) as exc:
+                raise IntegrationError(f"{self.name}: {type(exc).__name__}") from None
+            finally:
+                conn.close()
+
+        # HTTP 200 也可能是检索失败。在 Hub 记成功事件前检查业务状态，
+        # 仅返回并缓存文献元数据，丢弃原始响应中的临时链接和账号信息。
+        text = await asyncio.to_thread(request)
+        try:
+            items = parse_google_scholar_items(text)
+        except (TypeError, ValueError, AttributeError):
+            raise IntegrationError(f"{self.name}: 检索未成功或响应格式异常") from None
+        return CallResult(json.dumps(items, ensure_ascii=False))
+
+
 class HttpIntegration(Integration):
     """HTTP GET 类：公共文献数据库等只读 REST API（F6a，ADR-007）。
 
@@ -265,8 +315,10 @@ class HttpIntegration(Integration):
                         continue
                     if resp.status_code >= 400:
                         raise IntegrationError(f"{self.name}: HTTP {resp.status_code}")
+                    if not resp.text.strip():
+                        raise IntegrationError(f"{self.name}: 响应内容为空")
                     return CallResult(resp.text)
-            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout) as e:
+            except httpx.TransportError as e:
                 last_exc = e
                 await asyncio.sleep(1.5 * (attempt + 1))
         raise IntegrationError(f"{self.name}: 重试 3 次仍失败: {last_exc}")
@@ -321,6 +373,7 @@ _KINDS: dict[str, type[Integration]] = {
     "cli": CLIIntegration,
     "api": APIIntegration,
     "http": HttpIntegration,
+    "serpapi": GoogleScholarIntegration,
 }
 
 

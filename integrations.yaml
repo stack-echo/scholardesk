@@ -72,6 +72,15 @@ integrations:
     default_params: {mailto: "scholardesk@local"}   # 礼貌池：带 mailto 的配额更高（429 实测逼出）
     timeout_sec: 30
     note: "F6a 书目检索第二源：覆盖 NeurIPS/ICML/PMLR/arXiv（CrossRef 只收 DOI 世界，22 条假阳性实测逼出）；与 crossref 候选合并打分"
+  - name: google-scholar
+    kind: serpapi
+    status: enabled  # 可选，离线试用见 docs/competitive/trial-google-scholar.md
+    scene: cite
+    data_level_max: L0
+    base_url: "https://serpapi.com/search.json"
+    api_key_env: SERPAPI_API_KEY
+    timeout_sec: 30
+    note: "F6a 可选补查，仅查询公开题名。未配置密钥时跳过。"
   - name: paperbanana
     kind: cli
     status: enabled   # W5 试用通过（generate 路线），笔记 docs/competitive/trial-paperbanana.md
